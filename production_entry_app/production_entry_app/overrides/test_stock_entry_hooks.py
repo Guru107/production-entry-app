@@ -337,6 +337,24 @@ class TestStockEntryHookPureHelpers(FrappeTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "quantity greater than 0"):
 			stock_entry_hooks._validate_rejection_breakup(doc)
 
+	def test_validate_rejection_breakup_rejects_rows_when_rejection_qty_is_zero(self) -> None:
+		doc = frappe._dict(
+			custom_pea_rejection_qty=0,
+			custom_pea_rejection_breakup=[
+				frappe._dict(rejection_reason="Blank Cut", qty=2, is_rework=0),
+			],
+		)
+
+		with self.assertRaisesRegex(ValidationError, "Rejection Quantity is 0"):
+			stock_entry_hooks._validate_rejection_breakup(doc)
+
+	def test_validate_rejection_breakup_allows_zero_rejection_qty_without_rows(self) -> None:
+		doc = frappe._dict(custom_pea_rejection_qty=0, custom_pea_rejection_breakup=[])
+
+		stock_entry_hooks._validate_rejection_breakup(doc)
+
+		self.assertEqual(doc.custom_pea_rework_qty, 0)
+
 	def test_direct_manufacture_validation_skips_v16_legacy_scrap_rows(self) -> None:
 		row = frappe._dict({"idx": 3, "item_code": "MSScrap", "is_legacy_scrap_item": 1})
 
