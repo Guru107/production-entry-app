@@ -348,6 +348,18 @@ class TestStockEntryHookPureHelpers(FrappeTestCase):
 		with self.assertRaisesRegex(ValidationError, "Rejection Quantity is 0"):
 			stock_entry_hooks._validate_rejection_breakup(doc)
 
+	def test_validate_rejection_breakup_rejects_offsetting_rows_when_rejection_qty_is_zero(self) -> None:
+		doc = frappe._dict(
+			custom_pea_rejection_qty=0,
+			custom_pea_rejection_breakup=[
+				frappe._dict(rejection_reason="Burr", qty=2, is_rework=0),
+				frappe._dict(rejection_reason="Crack", qty=-2, is_rework=0),
+			],
+		)
+
+		with self.assertRaisesRegex(ValidationError, "Rejection Quantity is 0"):
+			stock_entry_hooks._validate_rejection_breakup(doc)
+
 	def test_validate_rejection_breakup_allows_zero_rejection_qty_without_rows(self) -> None:
 		doc = frappe._dict(custom_pea_rejection_qty=0, custom_pea_rejection_breakup=[])
 

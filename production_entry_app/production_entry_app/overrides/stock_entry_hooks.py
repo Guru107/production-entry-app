@@ -937,13 +937,12 @@ def _validate_rejection_breakup(doc: Document) -> None:
 	rejection_qty = float(doc.get("custom_pea_rejection_qty") or 0)
 	breakup_rows = doc.get("custom_pea_rejection_breakup") or []
 	if rejection_qty <= 0:
-		breakup_qty = sum(flt(row.get("qty")) for row in breakup_rows)
-		if breakup_qty > 0:
+		if any(flt(row.get("qty")) for row in breakup_rows):
 			frappe.throw(
 				_(
-					"Rejection Breakup totals {0} but Rejection Quantity is 0. "
+					"Rejection Breakup has rows with a quantity but Rejection Quantity is 0. "
 					"Enter the Rejection Quantity or remove the Rejection Breakup rows."
-				).format(breakup_qty)
+				)
 			)
 		doc.custom_pea_rework_qty = 0
 		return
