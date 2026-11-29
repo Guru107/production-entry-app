@@ -69,7 +69,7 @@ This is the everyday entry: one BOM, one finished item.
    - **Workstation** — **Standard SPM** is fetched from it.
    - **Operator** — link to the Operator master.
 6. Click **Fetch Items** (the native *Get Items* is hidden by the app). The Items table is rebuilt from the BOM: raw materials from WIP, the finished good at **OK Qty**, rejection qty as a separate row flagged **Is Rejection Item** into the Rejection Warehouse, scrap items in the **Scrap** item group into the Scrap Warehouse, and every other BOM scrap item (End Pieces) into the Work In Progress warehouse. Fetching replaces the table, so re-fetch after changing quantities.
-7. **Rejection Breakup** (mandatory when Rejection Quantity > 0): one row per cause — **Rejection Reason**, **Qty**, tick **Rework** if the parts can be reworked later, optional Remark. Breakup quantities must cover the rejection quantity. The sum of rows flagged *Rework* shows as **Rework Quantity** (this feeds the **Pending Rework** pool).
+7. **Rejection Breakup** (mandatory when Rejection Quantity > 0): one row per cause — **Rejection Reason**, **Qty**, tick **Rework** if the parts can be reworked later, optional Remark. Breakup quantities must cover the rejection quantity. When Rejection Quantity is 0, leave the table empty: rows with a quantity are refused on save. The sum of rows flagged *Rework* shows as **Rework Quantity** (this feeds the **Pending Rework** pool).
 8. **Unplanned Losses**: one row per stoppage during production — **Downtime Reason** (required), **Remark**, and any two of **Start / Mins / End** (the third computes).
 9. **Total Press Strokes** auto-defaults to Qty To Manufacture for BOM-based entries and must be > 0; adjust if one stroke produces multiple parts.
 10. **Save** and **Submit**. The **Production Metrics** section then shows Actual Duration, Production Time, Actual SPM, Cycle Time, Operator Efficiency %, and Die Tool Utilization %.
@@ -148,5 +148,6 @@ Rejected quantities flagged **Rework** accumulate in the **Pending Rework** pool
 - **"Please set Qty to Manufacture before fetching items."** — set the quantity before clicking Fetch Items.
 - Production sections invisible? **Select a Shift first** — they are shift-gated.
 - Rejection Quantity > 0? The **Rejection Breakup table is mandatory** and its quantities must match.
+- Rejection Quantity 0? **Remove any Rejection Breakup rows**, or the save is refused.
 - Changing Stock Entry Type **clears** the other mode's data (shift fields vs joint vs rework) — pick the type first.
 - Warehouses missing on fetch? Check the **Branch Warehouse Defaults** row for the Company + Branch in Production Entry Settings — there is no global fallback by design.
