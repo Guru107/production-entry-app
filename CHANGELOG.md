@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-11-30
+
 ### Fixed
 
 -   A production Stock Entry with Rejection Breakup rows but Rejection Quantity 0 is now rejected on save. Before, it saved without moving any rejected stock while the Daily Rej Rework Register still counted the breakup as rejections (#312)
