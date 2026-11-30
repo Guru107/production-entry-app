@@ -935,11 +935,18 @@ def _is_configured_item_alternative(original_item: str, alternative_item: str) -
 
 def _validate_rejection_breakup(doc: Document) -> None:
 	rejection_qty = float(doc.get("custom_pea_rejection_qty") or 0)
+	breakup_rows = doc.get("custom_pea_rejection_breakup") or []
 	if rejection_qty <= 0:
+		if any(flt(row.get("qty")) for row in breakup_rows):
+			frappe.throw(
+				_(
+					"Rejection Breakup has rows with a quantity but Rejection Quantity is 0. "
+					"Enter the Rejection Quantity or remove the Rejection Breakup rows."
+				)
+			)
 		doc.custom_pea_rework_qty = 0
 		return
 
-	breakup_rows = doc.get("custom_pea_rejection_breakup") or []
 	if not breakup_rows:
 		frappe.throw(_("Rejection Breakup is mandatory when Rejection Quantity is greater than 0."))
 

@@ -472,6 +472,22 @@ test.describe("Stock Entry validation matrix", () => {
 		await expectValidationError(page, /must equal Rejection Quantity/i);
 	});
 
+	test("@regression rejection breakup rows with zero rejection qty block save", async ({
+		page,
+	}) => {
+		const ctx = await setupFreshContext(page, lifecycle.getPrefix());
+
+		const stockEntryPage = await openManufactureEntry(page, ctx, {
+			fgQty: 100,
+			rejectionQty: 0,
+		});
+		await stockEntryPage.fetchItems();
+		await stockEntryPage.setRejectionBreakupRows([{ rejection_reason: "Burr", qty: 2 }]);
+
+		await stockEntryPage.attemptSaveDraft();
+		await expectValidationError(page, /Rejection Quantity is 0/i);
+	});
+
 	test("@regression rejection breakup row without reason blocks save", async ({ page }) => {
 		const ctx = await setupFreshContext(page, lifecycle.getPrefix());
 
