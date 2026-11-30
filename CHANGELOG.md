@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 -   A production Stock Entry with Rejection Breakup rows but Rejection Quantity 0 is now rejected on save. Before, it saved without moving any rejected stock while the Daily Rej Rework Register still counted the breakup as rejections (#312)
+-   On a persistent dev bench, the test-data cleanup (run after Playwright and before tests) no longer leaves the web worker in test mode, so rules skipped in tests, such as the Shift Date limit, keep working on the dev site (#311)
 
 ## [1.8.0] - 2026-11-27
 
