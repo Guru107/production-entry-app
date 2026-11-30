@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from unittest.mock import patch
 
+import frappe
 from frappe.tests.utils import FrappeTestCase
 
+from production_entry_app.production_entry_app.compat.utils import frappe_in_test
 from production_entry_app.production_entry_app.utils import dev_bench_cleanup
 
 
@@ -181,52 +185,32 @@ class TestDevBenchCleanup(FrappeTestCase):
 
 		self.assertTrue(frappe.db.exists("Downtime Entry", entry.name))
 
-	def _run_cleanup_outside_test_mode(self, purge_side_effect: object = None) -> list[bool]:
-		import frappe
-
-		from production_entry_app.production_entry_app.compat.utils import frappe_in_test
-
-		saved = (frappe.flags.get("in_test"), getattr(frappe, "in_test", None))
-
-		def restore() -> None:
-			frappe.flags.in_test, frappe.in_test = saved
-
-		self.addCleanup(restore)
-		frappe.flags.in_test = False
-		frappe.in_test = False
-		seen_during: list[bool] = []
-
-		def record_mode() -> None:
-			seen_during.append(frappe_in_test())
-			if purge_side_effect:
-				raise purge_side_effect
-
+	@contextmanager
+	def _outside_test_mode_with_mocked_purge(self, purge: Callable[[], None]) -> Iterator[None]:
 		with (
-			patch.object(dev_bench_cleanup, "_purge_future_transactional_data", side_effect=record_mode),
+			patch.object(frappe, "in_test", False, create=True),
+			patch.dict(frappe.flags, {"in_test": False}),
+			patch.object(dev_bench_cleanup, "_purge_future_transactional_data", side_effect=purge),
 			patch.object(dev_bench_cleanup, "_purge_test_master_data"),
 			patch.object(dev_bench_cleanup, "_delete_example_com_test_users", return_value=0),
 			patch.object(dev_bench_cleanup, "_remaining_test_counts", return_value={}),
 			patch.object(dev_bench_cleanup.frappe.db, "commit"),
 			patch.object(dev_bench_cleanup.frappe.db, "rollback"),
 		):
-			try:
-				dev_bench_cleanup.cleanup_persistent_dev_site_test_data()
-			except RuntimeError:
-				pass
-		return seen_during
+			yield
 
 	def test_cleanup_restores_test_mode_after_it_returns(self) -> None:
-		from production_entry_app.production_entry_app.compat.utils import frappe_in_test
-
-		seen_during = self._run_cleanup_outside_test_mode()
-
+		seen_during: list[bool] = []
+		with self._outside_test_mode_with_mocked_purge(lambda: seen_during.append(frappe_in_test())):
+			dev_bench_cleanup.cleanup_persistent_dev_site_test_data()
+			self.assertIs(frappe_in_test(), False)
 		self.assertEqual(seen_during, [True])
-		self.assertIs(frappe_in_test(), False)
 
 	def test_cleanup_restores_test_mode_when_it_raises(self) -> None:
-		from production_entry_app.production_entry_app.compat.utils import frappe_in_test
+		def failing_purge() -> None:
+			raise RuntimeError("purge failed")
 
-		seen_during = self._run_cleanup_outside_test_mode(RuntimeError("purge failed"))
-
-		self.assertEqual(seen_during, [True])
-		self.assertIs(frappe_in_test(), False)
+		with self._outside_test_mode_with_mocked_purge(failing_purge):
+			with self.assertRaises(RuntimeError):
+				dev_bench_cleanup.cleanup_persistent_dev_site_test_data()
+			self.assertIs(frappe_in_test(), False)
