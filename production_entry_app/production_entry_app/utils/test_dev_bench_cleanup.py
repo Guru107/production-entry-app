@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from unittest.mock import patch
 
+import frappe
 from frappe.tests.utils import FrappeTestCase
 
+from production_entry_app.production_entry_app.compat.utils import frappe_in_test
 from production_entry_app.production_entry_app.utils import dev_bench_cleanup
 
 
@@ -180,3 +184,33 @@ class TestDevBenchCleanup(FrappeTestCase):
 			dev_bench_cleanup._purge_future_transactional_data()
 
 		self.assertTrue(frappe.db.exists("Downtime Entry", entry.name))
+
+	@contextmanager
+	def _outside_test_mode_with_mocked_purge(self, purge: Callable[[], None]) -> Iterator[None]:
+		with (
+			patch.object(frappe, "in_test", False, create=True),
+			patch.dict(frappe.flags, {"in_test": False}),
+			patch.object(dev_bench_cleanup, "_purge_future_transactional_data", side_effect=purge),
+			patch.object(dev_bench_cleanup, "_purge_test_master_data"),
+			patch.object(dev_bench_cleanup, "_delete_example_com_test_users", return_value=0),
+			patch.object(dev_bench_cleanup, "_remaining_test_counts", return_value={}),
+			patch.object(dev_bench_cleanup.frappe.db, "commit"),
+			patch.object(dev_bench_cleanup.frappe.db, "rollback"),
+		):
+			yield
+
+	def test_cleanup_restores_test_mode_after_it_returns(self) -> None:
+		seen_during: list[bool] = []
+		with self._outside_test_mode_with_mocked_purge(lambda: seen_during.append(frappe_in_test())):
+			dev_bench_cleanup.cleanup_persistent_dev_site_test_data()
+			self.assertIs(frappe_in_test(), False)
+		self.assertEqual(seen_during, [True])
+
+	def test_cleanup_restores_test_mode_when_it_raises(self) -> None:
+		def failing_purge() -> None:
+			raise RuntimeError("purge failed")
+
+		with self._outside_test_mode_with_mocked_purge(failing_purge):
+			with self.assertRaises(RuntimeError):
+				dev_bench_cleanup.cleanup_persistent_dev_site_test_data()
+			self.assertIs(frappe_in_test(), False)

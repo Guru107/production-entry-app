@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import frappe
@@ -13,8 +14,10 @@ from production_entry_app.production_entry_app.compat import (
 	IS_V16_OR_GREATER,
 	parse_frappe_major,
 )
+from production_entry_app.production_entry_app.compat import utils as compat_utils
 from production_entry_app.production_entry_app.compat.utils import (
 	frappe_in_test,
+	frappe_test_mode,
 	has_permission_strict,
 )
 
@@ -55,6 +58,36 @@ class TestFrappeInTest(FrappeTestCase):
 
 		with patch.dict(frappe.flags, {"in_test": True}), patch.object(frappe, "in_test", False, create=True):
 			self.assertIs(utils.frappe_in_test(), True)
+
+
+class TestFrappeTestMode(FrappeTestCase):
+	"""frappe_test_mode() turns both markers on, then restores them exactly."""
+
+	def test_restores_previous_values(self) -> None:
+		fake = SimpleNamespace(flags=frappe._dict(in_test=0), in_test=False)
+		with patch.object(compat_utils, "frappe", fake):
+			with frappe_test_mode():
+				self.assertIs(fake.flags.in_test, True)
+				self.assertIs(fake.in_test, True)
+		self.assertEqual(fake.flags.in_test, 0)
+		self.assertIs(fake.in_test, False)
+
+	def test_removes_markers_that_did_not_exist_before(self) -> None:
+		# v15 has no native frappe.in_test; the flag key may be absent too.
+		fake = SimpleNamespace(flags=frappe._dict())
+		with patch.object(compat_utils, "frappe", fake):
+			with frappe_test_mode():
+				self.assertIs(fake.in_test, True)
+		self.assertFalse(hasattr(fake, "in_test"))
+		self.assertNotIn("in_test", fake.flags)
+
+	def test_restores_when_the_block_raises(self) -> None:
+		fake = SimpleNamespace(flags=frappe._dict(in_test=False), in_test=False)
+		with patch.object(compat_utils, "frappe", fake), self.assertRaises(RuntimeError):
+			with frappe_test_mode():
+				raise RuntimeError("boom")
+		self.assertIs(fake.flags.in_test, False)
+		self.assertIs(fake.in_test, False)
 
 
 class TestHasPermissionStrict(FrappeTestCase):
