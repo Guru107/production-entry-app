@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import frappe
@@ -17,6 +19,32 @@ def frappe_in_test() -> bool:
 	honoring whichever marker is set.
 	"""
 	return bool(getattr(frappe.flags, "in_test", False) or getattr(frappe, "in_test", False))
+
+
+@contextmanager
+def frappe_test_mode() -> Iterator[None]:
+	"""Turn on both test-mode markers, then put back what was there before.
+
+	`frappe.in_test` is a module attribute, so leaving it on would make every later
+	request in the same web worker look like a test run.
+	"""
+	had_flag = "in_test" in frappe.flags
+	previous_flag = frappe.flags.get("in_test")
+	had_attr = hasattr(frappe, "in_test")
+	previous_attr = getattr(frappe, "in_test", None)
+	frappe.flags.in_test = True
+	frappe.in_test = True
+	try:
+		yield
+	finally:
+		if had_flag:
+			frappe.flags.in_test = previous_flag
+		else:
+			frappe.flags.pop("in_test", None)
+		if had_attr:
+			frappe.in_test = previous_attr
+		elif hasattr(frappe, "in_test"):
+			delattr(frappe, "in_test")
 
 
 def has_permission_strict(

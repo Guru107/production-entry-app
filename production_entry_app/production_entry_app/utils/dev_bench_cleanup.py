@@ -8,6 +8,7 @@ from frappe.query_builder import DocType
 from frappe.utils import cint
 
 from production_entry_app.production_entry_app import e2e_api
+from production_entry_app.production_entry_app.compat.utils import frappe_test_mode
 from production_entry_app.production_entry_app.utils import test_bootstrap, test_cleanup
 from production_entry_app.production_entry_app.utils.ephemeral_test_site import is_ephemeral_site_name
 
@@ -32,16 +33,15 @@ def cleanup_persistent_dev_site_if_applicable() -> dict[str, Any] | None:
 
 
 def cleanup_persistent_dev_site_test_data() -> dict[str, Any]:
-	frappe.flags.in_test = True
-	frappe.in_test = True
-	try:
-		_purge_future_transactional_data()
-		_purge_test_master_data()
-		deleted_users = _delete_example_com_test_users()
-		frappe.db.commit()  # nosemgrep: frappe-manual-commit - durable dev-bench cleanup between local runs
-	except Exception:
-		frappe.db.rollback()
-		raise
+	with frappe_test_mode():
+		try:
+			_purge_future_transactional_data()
+			_purge_test_master_data()
+			deleted_users = _delete_example_com_test_users()
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit - durable dev-bench cleanup between local runs
+		except Exception:
+			frappe.db.rollback()
+			raise
 	return {**_remaining_test_counts(), "deleted_users": deleted_users}
 
 
