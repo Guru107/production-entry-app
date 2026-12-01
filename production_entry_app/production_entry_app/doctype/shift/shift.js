@@ -45,8 +45,8 @@ frappe.ui.form.on("Shift", {
 
 function _prepare_shift_form(frm) {
 	frm.set_df_property("planned_losses", "read_only", frm.doc.status !== "Draft");
-	// The server rejects date / label edits once the shift starts (also on End / Cancel Shift).
-	["shift_date", "shift_label"].forEach((fieldname) => {
+	// The server rejects date / label / start time edits once the shift starts (also on End / Cancel Shift).
+	["shift_date", "shift_label", "planned_start_time_input"].forEach((fieldname) => {
 		frm.set_df_property(fieldname, "read_only", _is_draft_or_new(frm) ? 0 : 1);
 	});
 	_limit_shift_date_picker(frm);

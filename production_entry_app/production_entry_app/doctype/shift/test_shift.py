@@ -1154,6 +1154,64 @@ class TestShift(FrappeTestCase):
 			doc.end_shift()
 		self.assertEqual(frappe.db.get_value("Shift", doc.name, "status"), "Running")
 
+	def test_end_shift_rejects_unsaved_planned_start_time_edit(self) -> None:
+		"""SH-03 (#317): the visible Planned Start Time box is locked, not a computed field."""
+		doc = self._insert_transition_lock_shift("2090-02-10")
+		doc.start_shift()
+
+		edited = self._client_copy(doc.name, planned_start_time_input="09:00:00")
+		with self.assertRaisesRegex(
+			ValidationError, r"Locked fields changed: .*Planned Start Time.* → 09:00:00\)"
+		):
+			edited.end_shift()
+		saved = frappe.db.get_value("Shift", doc.name, ["status", "planned_start_time_input"], as_dict=True)
+		self.assertEqual(saved.status, "Running")
+		self.assertNotEqual(saved.planned_start_time_input, "09:00:00")
+
+	def test_running_shift_accepts_planned_start_time_display_resync(self) -> None:
+		doc = self._insert_transition_lock_shift("2090-02-10")
+		doc.start_shift()
+
+		# The form re-syncs the box from planned_start_time in either display format.
+		for display in ("08:00", "08:00:00"):
+			running = frappe.get_doc("Shift", doc.name)
+			running.planned_start_time_input = display
+			running.save()
+		self.assertEqual(frappe.db.get_value("Shift", doc.name, "planned_start_time_input"), "08:00:00")
+
+	def test_completed_shift_extension_rejects_planned_start_time_edit(self) -> None:
+		doc = self._insert_transition_lock_shift("2090-02-10")
+		doc.start_shift()
+		doc.end_shift()
+
+		completed = frappe.get_doc("Shift", doc.name)
+		completed.shift_duration = "10"
+		completed.planned_start_time_input = "09:00"
+		with self.assertRaisesRegex(
+			ValidationError, r"Only shift duration extension.*Locked fields changed: .*Planned Start Time"
+		):
+			completed.save()
+
+	def test_running_shift_locked_field_error_lists_each_label_once_with_escaped_values(self) -> None:
+		doc = self._insert_transition_lock_shift("2090-02-10")
+		doc.start_shift()
+
+		running = frappe.get_doc("Shift", doc.name)
+		running.planned_start_time = "10:00:00"
+		running.planned_start_time_input = "10:00"
+		with self.assertRaises(ValidationError) as both_start_fields:
+			running.save()
+		message = str(both_start_fields.exception)
+		self.assertEqual(message.count("Planned Start Time"), 1)
+		self.assertIn("08:00:00 → 10:00:00", message)
+
+		running = frappe.get_doc("Shift", doc.name)
+		running.planned_start_time_input = "<img src=x>"
+		with self.assertRaises(ValidationError) as markup:
+			running.save()
+		self.assertIn("&lt;img src=x&gt;", str(markup.exception))
+		self.assertNotIn("<img", str(markup.exception))
+
 	def _insert_linked_entry(self, shift_name: str, docstatus: int) -> str:
 		entry = frappe.get_doc(
 			{

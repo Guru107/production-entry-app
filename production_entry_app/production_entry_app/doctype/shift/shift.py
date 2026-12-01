@@ -61,7 +61,8 @@ RUNNING_SHIFT_USER_EDITABLE_FIELDS: frozenset[str] = frozenset(
 )
 RUNNING_SHIFT_SERVER_COMPUTED_FIELDS: frozenset[str] = frozenset(
 	{
-		# Display helper re-synced from planned_start_time by the form; the canonical time stays locked.
+		# Display helper re-synced from planned_start_time by the form; an out-of-sync value is
+		# rejected by _planned_start_time_input_edited.
 		"planned_start_time_input",
 		"planned_end_time",
 		"shift_end_date",
@@ -741,6 +742,11 @@ def _format_shift_title_time(value: Any) -> str:
 	if len(parts) >= 2:
 		return f"{parts[0].zfill(2)}:{parts[1].zfill(2)}"
 	return str(value).strip()
+
+
+def _format_field_value(value: Any, df: Any) -> str:
+	"""Display text for a field value in an error message, escaped because it may be user input."""
+	return frappe.utils.escape_html(frappe.format(value, df)) if value else ""
 
 
 def _build_shift_title(
@@ -1517,19 +1523,32 @@ class Shift(Document):
 	def _validate_running_shift_edits(self) -> None:
 		if self._planned_losses_changed():
 			frappe.throw(_("Planned Losses cannot be edited when shift is Running."))
-		if self._get_locked_scalar_field_changes():
-			frappe.throw(_("Only shift duration and warehouse fields can be edited when shift is Running."))
+		locked_fields = self._get_locked_scalar_field_changes()
+		if locked_fields:
+			frappe.throw(
+				_(
+					"Only shift duration and warehouse fields can be edited when shift is Running. Locked fields changed: {0}."
+				).format(self._describe_field_changes(locked_fields))
+			)
 
 	def _validate_completed_shift_edits(self) -> None:
 		changed_fields = self._get_changed_scalar_fields()
 		user_changed_fields = changed_fields - COMPLETED_SHIFT_DURATION_EXTENSION_COMPUTED_FIELDS
+		if self._planned_start_time_input_edited():
+			user_changed_fields.add("planned_start_time_input")
 		if not changed_fields and not self._planned_losses_changed():
 			return
 		if (
 			user_changed_fields != COMPLETED_SHIFT_DURATION_EXTENSION_USER_FIELDS
 			or self._planned_losses_changed()
 		):
-			frappe.throw(_("Only shift duration extension is allowed when shift is Completed."))
+			message = _("Only shift duration extension is allowed when shift is Completed.")
+			locked_fields = user_changed_fields - COMPLETED_SHIFT_DURATION_EXTENSION_USER_FIELDS
+			if locked_fields:
+				message += " " + _("Locked fields changed: {0}.").format(
+					self._describe_field_changes(locked_fields)
+				)
+			frappe.throw(message)
 		if not self._is_shift_duration_extension():
 			frappe.throw(_("Shift duration can only be extended after completion, not reduced."))
 
@@ -1546,7 +1565,32 @@ class Shift(Document):
 		return frappe.db.get_value("Shift", self.name, "shift_duration")
 
 	def _get_locked_scalar_field_changes(self) -> set[str]:
-		return self._get_changed_scalar_fields() - RUNNING_SHIFT_MUTABLE_FIELDS
+		locked_fields = self._get_changed_scalar_fields() - RUNNING_SHIFT_MUTABLE_FIELDS
+		if self._planned_start_time_input_edited():
+			locked_fields.add("planned_start_time_input")
+		return locked_fields
+
+	def _describe_field_changes(self, fieldnames: set[str]) -> str:
+		"""Return "Label (old → new)" per field, merging fields that share a label."""
+		before = self.get_doc_before_save()
+		changes: dict[str, str] = {}
+		for fieldname in sorted(fieldnames):
+			df = self.meta.get_field(fieldname)
+			label = _(df.label)
+			if label in changes:
+				continue
+			old = _format_field_value(before.get(fieldname) if before else None, df)
+			new = _format_field_value(self.get(fieldname), df)
+			changes[label] = f"{frappe.bold(frappe.utils.escape_html(label))} ({old} → {new})"
+		return ", ".join(changes.values())
+
+	def _planned_start_time_input_edited(self) -> bool:
+		# The box may only mirror planned_start_time (the form re-syncs it); any other value is an edit.
+		helper = (self.planned_start_time_input or "").strip()
+		if not helper or not self.has_value_changed("planned_start_time_input"):
+			return False
+		canonical = _format_shift_title_time(self.planned_start_time) if self.planned_start_time else ""
+		return _format_shift_title_time(helper) != canonical
 
 	def _get_changed_scalar_fields(self) -> set[str]:
 		# Only check scalar fields via has_value_changed; child tables (e.g. planned_losses)

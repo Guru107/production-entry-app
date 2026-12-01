@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 -   After a deploy, the desk now loads the app's new JavaScript and CSS without a hard refresh. Before, browsers kept the old files, and the Shift summary and timeline could fail with `getSystemFloatPrecision is not a function`. The files now ship as bundles that `bench build` gives a new URL each release. Each user still needs to reload once after this release reaches them (#316)
+-   Planned Start Time is now read-only once a Shift starts, and the server rejects a changed Planned Start Time on a Running or Completed shift. Before, an unsaved Planned Start Time edit was saved by End Shift without an error, and the shown start time no longer matched the shift's real start. The error for a locked-field edit on a Running shift now names the changed fields (#317)
 
 ## [1.8.1] - 2026-11-30
 
