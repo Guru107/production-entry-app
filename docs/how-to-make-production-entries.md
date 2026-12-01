@@ -48,6 +48,7 @@ Other Shift actions:
 
 - **Actions → End Shift** — ends the shift (Running → Completed). You can still add post-facto entries afterwards; they are flagged as **Late Entry (Post-Completion)**.
 - **Actions → Cancel** — available in Draft and Completed.
+- Once started, Shift Date, Shift Label, Planned Start Time and Planned Losses are read-only. A Running Shift accepts only Shift Duration and warehouse changes; anything else is refused with an error naming the changed fields.
 - The only edit a Completed Shift accepts is a **larger Shift Duration** (planned losses are regenerated for the longer window).
 - **Create → Downtime Entry** / **Create → Production Entry** — shortcut buttons that pre-fill the Shift.
 
