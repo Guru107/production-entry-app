@@ -1571,7 +1571,11 @@ class Shift(Document):
 			label = _(df.label)
 			if label in changes:
 				continue
-			old = _format_field_value(before.get(fieldname) if before else None, df)
+			old_value = before.get(fieldname) if before else None
+			if fieldname == "planned_start_time_input" and not old_value and before:
+				# The box was never saved; the form showed the canonical start time.
+				old_value = _format_shift_title_time(before.planned_start_time)
+			old = _format_field_value(old_value, df)
 			new = _format_field_value(self.get(fieldname), df)
 			changes[label] = f"{frappe.bold(frappe.utils.escape_html(label))} ({old} → {new})"
 		return ", ".join(changes.values())

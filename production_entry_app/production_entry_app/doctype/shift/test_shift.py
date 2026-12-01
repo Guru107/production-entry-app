@@ -1168,6 +1168,15 @@ class TestShift(FrappeTestCase):
 		self.assertEqual(saved.status, "Running")
 		self.assertNotEqual(saved.planned_start_time_input, "09:00:00")
 
+	def test_locked_start_time_error_shows_real_start_when_box_never_saved(self) -> None:
+		doc = self._insert_transition_lock_shift("2090-02-10")
+		doc.start_shift()
+		frappe.db.set_value("Shift", doc.name, "planned_start_time_input", None)
+
+		edited = self._client_copy(doc.name, planned_start_time_input="09:00:00")
+		with self.assertRaisesRegex(ValidationError, r"Planned Start Time.* \(08:00 → 09:00:00\)"):
+			edited.end_shift()
+
 	def test_running_shift_accepts_planned_start_time_display_resync(self) -> None:
 		doc = self._insert_transition_lock_shift("2090-02-10")
 		doc.start_shift()
