@@ -18,3 +18,4 @@ yarn.lock
 .*/
 !.github/
 dump.rdb
+production_entry_app/public/dist/

@@ -56,6 +56,16 @@ def test_required_apps_declares_erpnext() -> None:
 	assert getattr(hooks, "required_apps", None) == ["erpnext"]
 
 
+def test_desk_includes_are_hashed_bundles() -> None:
+	# Plain /assets paths keep one URL across deploys, so browsers run stale code (issue #316).
+	from production_entry_app import hooks
+
+	public_dir = APP_ROOT / "production_entry_app" / "public"
+	for include in [*hooks.app_include_js, *hooks.app_include_css]:
+		assert ".bundle." in include and not include.startswith("/assets"), include
+		assert list(public_dir.rglob(include)), f"No source file for {include}"
+
+
 def test_master_data_doctypes_do_not_allow_rename() -> None:
 	assert assert_doctype_json("Operator")["allow_rename"] == 0
 	assert assert_doctype_json("Downtime Reason")["allow_rename"] == 0

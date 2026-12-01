@@ -24,12 +24,8 @@ add_to_apps_screen = [
 
 # include js, css files in header of desk.html
 # app_include_css = "/assets/production_entry_app/css/production_entry_app.css"
-app_include_js = [
-	"/assets/production_entry_app/js/report_filter_utils.js",
-	"/assets/production_entry_app/js/timeline_renderer.js",
-	"/assets/production_entry_app/js/time_entry_fields.js",
-]
-app_include_css = ["/assets/production_entry_app/css/time_entry_fields.css"]
+app_include_js = ["production_entry_app.bundle.js"]
+app_include_css = ["time_entry_fields.bundle.css"]
 
 # include js, css files in header of web template
 # web_include_css = "/assets/production_entry_app/css/production_entry_app.css"
