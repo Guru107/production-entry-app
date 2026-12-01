@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+-   After a deploy, the desk now loads the app's new JavaScript and CSS without a hard refresh. Before, browsers kept the old files, and the Shift summary and timeline could fail with `getSystemFloatPrecision is not a function`. The files now ship as bundles that `bench build` gives a new URL each release. Each user still needs to reload once after this release reaches them (#316)
+
 ## [1.8.1] - 2026-11-30
 
 ### Fixed
