@@ -283,6 +283,15 @@ class ShiftPage {
 					0) > 0
 		);
 	}
+
+	async hasStartTimeChips() {
+		return await this.page.evaluate(
+			() =>
+				(window.cur_frm?.fields_dict?.planned_start_time_input?.$wrapper?.find(
+					".pea-chip-row"
+				).length || 0) > 0
+		);
+	}
 }
 
 module.exports = { ShiftPage };

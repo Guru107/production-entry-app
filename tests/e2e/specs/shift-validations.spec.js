@@ -1,11 +1,16 @@
 const { test, expect } = require("@playwright/test");
 const { bootstrapE2E, cleanupE2E, DOWNTIME_REASON } = require("../fixtures/test-data");
-const { getDoc, callFrappeMethod } = require("../fixtures/frappe");
+const { getDoc, callFrappeMethod, setFieldValue } = require("../fixtures/frappe");
 const { expectValidationError } = require("../fixtures/assertions");
 const { ShiftPage } = require("../pages/shift-page");
 const { registerE2ELifecycle } = require("../fixtures/lifecycle");
 
-const LOCKED_ONCE_STARTED_FIELDS = ["planned_losses", "shift_date", "shift_label"];
+const LOCKED_ONCE_STARTED_FIELDS = [
+	"planned_losses",
+	"shift_date",
+	"shift_label",
+	"planned_start_time_input",
+];
 
 function plusDays(dateString, days) {
 	const nextDate = new Date(dateString);
@@ -341,6 +346,27 @@ test.describe("Shift validations", () => {
 		expect(shift.shift_date).toBe(ctx.shift_date);
 	});
 
+	test("@regression End Shift rejects an unsaved planned start time edit on a running shift", async ({
+		page,
+	}) => {
+		const ctx = await bootstrapE2E(page, lifecycle.getPrefix());
+		const shiftPage = new ShiftPage(page);
+		await shiftPage.open(ctx.shift_name);
+		if ((await getDoc(page, "Shift", ctx.shift_name)).status === "Draft") {
+			await shiftPage.startShift();
+		}
+		const before = await getDoc(page, "Shift", ctx.shift_name);
+
+		// The box is read-only here; set_value stands in for an API client or a stale form (SH-03, #317).
+		await setFieldValue(page, "planned_start_time_input", "09:00:00");
+		await shiftPage.clickActionAndConfirm("End Shift");
+
+		await expectValidationError(page, "Locked fields changed: Planned Start Time");
+		const shift = await getDoc(page, "Shift", ctx.shift_name);
+		expect(shift.status).toBe("Running");
+		expect(shift.planned_start_time_input).toBe(before.planned_start_time_input);
+	});
+
 	test("@regression shift date picker stops at tomorrow and a shift for tomorrow asks to confirm", async ({
 		page,
 	}) => {
@@ -532,12 +558,14 @@ test.describe("Shift validations", () => {
 			expect(await shiftPage.isFieldReadOnly(fieldname)).toBe(false);
 		}
 		expect(await shiftPage.hasTodayButton()).toBe(true);
+		expect(await shiftPage.hasStartTimeChips()).toBe(true);
 
 		await shiftPage.open(ctx.shift_name);
 		for (const fieldname of LOCKED_ONCE_STARTED_FIELDS) {
 			expect(await shiftPage.isFieldReadOnly(fieldname)).toBe(true);
 		}
 		expect(await shiftPage.hasTodayButton()).toBe(false);
+		expect(await shiftPage.hasStartTimeChips()).toBe(false);
 	});
 
 	test("@regression planned losses helper fields drive inline row calculations", async ({

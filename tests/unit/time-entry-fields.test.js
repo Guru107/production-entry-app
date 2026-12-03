@@ -197,3 +197,31 @@ test("an invalid Loss Entry time clears the stale canonical value", (t) => {
 	assert.equal(row.end_time, "");
 	assert.equal(alerts.length, 2);
 });
+
+test("attach_time_chips adds no chips to a read-only field", (t) => {
+	const original = global.$;
+	t.after(() => {
+		global.$ = original;
+	});
+	const added = [];
+	global.$ = (html) => ({ html, on() {}, text() {}, append() {} });
+	const inputArea = { length: 1, after: (row) => added.push(row) };
+	const field = {
+		df: { read_only: 0 },
+		$wrapper: {
+			find: (selector) =>
+				selector === ".control-input-wrapper" ? inputArea : { length: 0, remove() {} },
+		},
+	};
+	const frm = { get_field: () => field };
+	const {
+		attach_time_chips,
+	} = require("../../production_entry_app/public/js/time_entry_fields.js");
+
+	attach_time_chips(frm, "planned_start_time_input", { presets: ["06:00"] });
+	assert.equal(added.length, 1);
+
+	field.df.read_only = 1;
+	attach_time_chips(frm, "planned_start_time_input", { presets: ["06:00"] });
+	assert.equal(added.length, 1);
+});

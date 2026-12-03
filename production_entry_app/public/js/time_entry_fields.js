@@ -213,6 +213,7 @@
 		if (!field || !inputArea) return;
 		const existing = field.$wrapper.find(".pea-chip-row");
 		if (existing.length) existing.remove();
+		if (field.df.read_only) return;
 
 		const row = $(`<div class="pea-chip-row" data-fieldname="${helperFieldname}"></div>`);
 		for (const preset of opts.presets || []) {
