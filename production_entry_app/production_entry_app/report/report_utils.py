@@ -1061,8 +1061,10 @@ QUALITY_REPORT_FILTER_KEYS: tuple[str, ...] = (
 _TIME_GRAINS: frozenset[str] = frozenset({"Daily", "Weekly", "Monthly"})
 _DEFAULT_TOP_N_REASONS: int = 10
 _MAX_TOP_N_REASONS: int = 20
-# Frappe truncates axis labels to fit; a full ISO date stays readable up to this many bars.
-_MAX_FULL_DATE_LABELS: int = 8
+# Bars that fit before Frappe truncates the labels, on v16 at a 1280px screen: full periods, then
+# the last two parts ("11-01", or "26-11" for a month).
+_MAX_FULL_PERIOD_LABELS: int = 7
+_MAX_TWO_PART_PERIOD_LABELS: int = 15
 
 
 def get_total_produced_qty(entry: dict, entry_metrics: dict) -> float:
@@ -1126,17 +1128,24 @@ def normalize_top_n_reasons(value: Any) -> int:
 	return min(max(top_n, 1), _MAX_TOP_N_REASONS)
 
 
+def _get_period_labels(periods: list[str]) -> list[str]:
+	"""Shorten ISO dates, months and "start to end" weeks (shown by start date) to fit their bars."""
+	starts = [period.split(" ")[0] for period in periods]
+	if len(starts) <= _MAX_FULL_PERIOD_LABELS:
+		return starts
+	if len(starts) <= _MAX_TWO_PART_PERIOD_LABELS:
+		return [start[-5:] for start in starts]
+	# shortcut: two digits fit about 36 bars; for longer daily ranges use the Trend reports' Weekly or Monthly grain.
+	return [start[-2:] for start in starts]
+
+
 def get_ppm_bar_chart(rows: list[dict], label_field: str, quantity_field: str, title: str) -> dict | None:
 	"""PPM bars per period; PPM because Frappe rounds axis numbers, so a 0.03 % rate would read 0."""
 	if not rows:
 		return None
-	labels = [str(row[label_field])[:10] for row in rows]
-	if len(labels) > _MAX_FULL_DATE_LABELS:
-		# shortcut: day numbers fit about 31 bars, use the Trend reports' Monthly grain for longer ranges.
-		labels = [label[8:] or label for label in labels]
 	return {
 		"data": {
-			"labels": labels,
+			"labels": _get_period_labels([row[label_field] for row in rows]),
 			"datasets": [
 				{
 					"name": title,

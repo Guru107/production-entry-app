@@ -3676,12 +3676,22 @@ class TestProductionReports(FrappeTestCase):
 			rows = [{"period": period, "qty": 1, "total_qty": 2} for period in periods]
 			return get_ppm_bar_chart(rows, "period", "qty", "PPM")["data"]["labels"]
 
-		month = [f"2026-10-{day:02d}" for day in range(1, 32)]
-		self.assertEqual(labels(month), [f"{day:02d}" for day in range(1, 32)])
-		self.assertEqual(labels(month[:8]), month[:8])
-		self.assertEqual(labels(["2026-06-08 to 2026-06-14"]), ["2026-06-08"])
-		months = [f"2026-{month_no:02d}" for month_no in range(1, 13)]
-		self.assertEqual(labels(months), months)
+		days = [f"2026-10-{day:02d}" for day in range(1, 32)]
+		self.assertEqual(labels(days[:7]), days[:7])
+		self.assertEqual(labels(days[:8]), [f"10-{day:02d}" for day in range(1, 9)])
+		self.assertEqual(labels(days[:15]), [f"10-{day:02d}" for day in range(1, 16)])
+		self.assertEqual(labels(days[:16]), [f"{day:02d}" for day in range(1, 17)])
+		self.assertEqual(labels(days), [f"{day:02d}" for day in range(1, 32)])
+
+		# A week is labelled with its start date.
+		weeks = [f"{day} to 2026-12-31" for day in days[:8]]
+		self.assertEqual(labels(weeks[:1]), ["2026-10-01"])
+		self.assertEqual(labels(weeks), [f"10-{day:02d}" for day in range(1, 9)])
+
+		months = [f"{year}-{month:02d}" for year in (2025, 2026) for month in range(1, 13)]
+		self.assertEqual(labels(months[:7]), months[:7])
+		self.assertEqual(labels(months[:13])[-2:], ["25-12", "26-01"])
+		self.assertEqual(labels(months)[-2:], ["11", "12"])
 		self.assertIsNone(get_ppm_bar_chart([], "period", "qty", "PPM"))
 
 	def test_rejection_trend_report_weekly_aggregation(self) -> None:
