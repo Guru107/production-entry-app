@@ -1157,6 +1157,7 @@ def get_ppm_bar_chart(rows: list[dict], label_field: str, quantity_field: str, t
 		},
 		"title": title,
 		"type": "bar",
+		"fieldtype": "Float",
 		"height": 280,
 		"axisOptions": {"xAxisMode": "tick", "xIsSeries": 1},
 	}
@@ -1168,7 +1169,7 @@ def get_bar_line_chart(
 	bar: tuple[str, str],
 	line: tuple[str, str],
 ) -> dict | None:
-	"""Mixed bar+line chart; `bar` and `line` are (fieldname, label) pairs sharing one y-axis and unit."""
+	"""Mixed bar+line chart of percentages; `bar` and `line` are (fieldname, label) pairs on one y-axis."""
 	if not rows:
 		return None
 	return {
@@ -1180,6 +1181,7 @@ def get_bar_line_chart(
 			],
 		},
 		"type": "axis-mixed",
+		"fieldtype": "Percent",
 		"height": 280,
 		"axisOptions": {"xAxisMode": "tick", "xIsSeries": 1},
 	}

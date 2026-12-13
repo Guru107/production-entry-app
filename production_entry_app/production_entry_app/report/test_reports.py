@@ -3651,6 +3651,8 @@ class TestProductionReports(FrappeTestCase):
 		with patch.object(rework_pareto_report, "get_reason_pareto_rows", return_value=pareto_rows):
 			chart = rework_pareto_report.execute({})[3]
 		self.assertEqual([d["values"] for d in chart["data"]["datasets"]], [[75.0, 25.0], [75.0, 100.0]])
+		# Frappe rounds hover values only when the chart names their fieldtype.
+		self.assertEqual(chart["fieldtype"], "Percent")
 
 		trend_rows = [
 			{
@@ -3668,6 +3670,7 @@ class TestProductionReports(FrappeTestCase):
 		self.assertEqual(chart["type"], "bar")
 		self.assertEqual([d["values"] for d in chart["data"]["datasets"]], [[250_000.0]])
 		self.assertEqual(chart["title"], "Rework PPM")
+		self.assertEqual(chart["fieldtype"], "Float")
 
 	def test_ppm_bar_chart_shortens_dates_only_when_they_would_not_fit(self) -> None:
 		from production_entry_app.production_entry_app.report.report_utils import get_ppm_bar_chart

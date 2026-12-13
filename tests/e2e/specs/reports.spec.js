@@ -724,7 +724,7 @@ test.describe("Production reports", () => {
 		expect(trendRows.length).toBeGreaterThan(0);
 		const trendRow = trendRows.find((row) => Number(row.rework_qty || 0) > 0);
 		expect(Boolean(trendRow)).toBeTruthy();
-		await expect(page.locator(".chart-wrapper .x.axis text")).toHaveText([ctx.shift_date]);
+		expect(await reportsPage.getChartLabels()).toEqual([ctx.shift_date]);
 		// One series in PPM: the rate % would round to 0 on the axis.
 		const trendValues = await reportsPage.getChartValues();
 		expect(trendValues).toHaveLength(1);
@@ -740,7 +740,7 @@ test.describe("Production reports", () => {
 		expect(ppmRows.length).toBeGreaterThan(0);
 		const ppmRow = ppmRows.find((row) => Number(row.ppm || 0) > 0);
 		expect(Boolean(ppmRow)).toBeTruthy();
-		await expect(page.locator(".chart-wrapper .x.axis text")).toHaveText([ctx.shift_date]);
+		expect(await reportsPage.getChartLabels()).toEqual([ctx.shift_date]);
 		expect((await reportsPage.getChartValues())[0][0]).toBeCloseTo(ppmRow.ppm, 3);
 	});
 
