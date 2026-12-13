@@ -44,5 +44,5 @@ def _get_rows(filters: dict) -> list[dict]:
 
 def _get_chart(rows: list[dict]) -> dict | None:
 	return get_bar_line_chart(
-		rows, "rejection_reason", ("rework_qty", _("Rework Qty")), ("cumulative_pct", _("Cumulative %"))
+		rows, "rejection_reason", ("rework_pct", _("Rework %")), ("cumulative_pct", _("Cumulative %"))
 	)

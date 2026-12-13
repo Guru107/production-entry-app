@@ -206,6 +206,12 @@ class ReportsPage {
 		});
 	}
 
+	async getChartValues() {
+		return await this.page.evaluate(() =>
+			window.frappe.query_report.chart_options.data.datasets.map((dataset) => dataset.values)
+		);
+	}
+
 	async runWithDateRange(fromDate, toDate) {
 		const filters = await this.getFilterValues();
 		const currentFromDate = String(filters.from_date || "");

@@ -1061,6 +1061,8 @@ QUALITY_REPORT_FILTER_KEYS: tuple[str, ...] = (
 _TIME_GRAINS: frozenset[str] = frozenset({"Daily", "Weekly", "Monthly"})
 _DEFAULT_TOP_N_REASONS: int = 10
 _MAX_TOP_N_REASONS: int = 20
+# Frappe truncates axis labels to fit; a full ISO date stays readable up to this many bars.
+_MAX_FULL_DATE_LABELS: int = 8
 
 
 def get_total_produced_qty(entry: dict, entry_metrics: dict) -> float:
@@ -1124,13 +1126,40 @@ def normalize_top_n_reasons(value: Any) -> int:
 	return min(max(top_n, 1), _MAX_TOP_N_REASONS)
 
 
+def get_ppm_bar_chart(rows: list[dict], label_field: str, quantity_field: str, title: str) -> dict | None:
+	"""PPM bars per period; PPM because Frappe rounds axis numbers, so a 0.03 % rate would read 0."""
+	if not rows:
+		return None
+	labels = [str(row[label_field])[:10] for row in rows]
+	if len(labels) > _MAX_FULL_DATE_LABELS:
+		# shortcut: day numbers fit about 31 bars, use the Trend reports' Monthly grain for longer ranges.
+		labels = [label[8:] or label for label in labels]
+	return {
+		"data": {
+			"labels": labels,
+			"datasets": [
+				{
+					"name": title,
+					"values": [
+						safe_ratio(row[quantity_field], row["total_qty"], PPM_MULTIPLIER) for row in rows
+					],
+				}
+			],
+		},
+		"title": title,
+		"type": "bar",
+		"height": 280,
+		"axisOptions": {"xAxisMode": "tick", "xIsSeries": 1},
+	}
+
+
 def get_bar_line_chart(
 	rows: list[dict],
 	label_field: str,
 	bar: tuple[str, str],
 	line: tuple[str, str],
 ) -> dict | None:
-	"""Mixed bar+line chart; `bar` and `line` are (fieldname, label) pairs."""
+	"""Mixed bar+line chart; `bar` and `line` are (fieldname, label) pairs sharing one y-axis and unit."""
 	if not rows:
 		return None
 	return {

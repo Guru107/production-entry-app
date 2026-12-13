@@ -461,6 +461,10 @@ test.describe("Production reports", () => {
 		expect(rows.length).toBeGreaterThan(0);
 		expect(rows.some((row) => row.rejection_reason === "Crack")).toBeTruthy();
 		expect(await reportsPage.hasChart()).toBeTruthy();
+		// Bars are share %, so they stay on the same 0-100 axis as the cumulative % line.
+		const chartValues = await reportsPage.getChartValues();
+		expect(chartValues[0]).toEqual([62.5, 37.5]);
+		expect(chartValues[1]).toEqual([62.5, 100]);
 	});
 
 	test("@regression Rejection Trend report supports daily and monthly grain", async ({
