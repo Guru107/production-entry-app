@@ -4,6 +4,7 @@ from unittest.mock import call, patch
 
 import frappe
 from frappe.desk.query_report import run as run_query_report
+from frappe.permissions import add_user_permission
 from frappe.tests.utils import FrappeTestCase
 
 from production_entry_app.production_entry_app.e2e_api import (
@@ -13,6 +14,7 @@ from production_entry_app.production_entry_app.report.pending_rework import pend
 from production_entry_app.production_entry_app.rework import PoolScope
 from production_entry_app.production_entry_app.test_native_permissions import _ensure_user_with_exact_roles
 from production_entry_app.production_entry_app.utils.test_bootstrap import (
+	ensure_branch,
 	ensure_item,
 	ensure_warehouse,
 	resolve_test_company,
@@ -106,6 +108,37 @@ class TestPendingReworkReport(FrappeTestCase):
 			frappe.set_user("Administrator")
 
 		self.assertEqual(result["result"][0]["item_code"], self.item)
+
+	def test_users_without_branch_access_can_run_report_with_branch_rows(self) -> None:
+		# v15 rejects a Link column whose doctype the user cannot select, once a row fills it.
+		for role in ("PEA Read Only", "PEA User"):
+			with self.subTest(role=role):
+				self.assertEqual(self._branches_seen_by(role), ["_PR North", "_PR South"])
+
+	def test_branch_user_permission_still_hides_other_branches(self) -> None:
+		self.assertEqual(self._branches_seen_by("PEA User", restricted_to="_PR North"), ["_PR North"])
+
+	def _branches_seen_by(self, role: str, restricted_to: str | None = None) -> list[str]:
+		user = f"test_pending_rework_{frappe.generate_hash(length=6)}@example.com"
+		_ensure_user_with_exact_roles(user, (role,))
+		branches = ("_PR North", "_PR South")
+		if restricted_to:
+			# Frappe only hides rows whose Branch exists.
+			for branch in branches:
+				ensure_branch(branch)
+			add_user_permission("Branch", restricted_to, user)
+		rows = [
+			{"company": self.company, "branch": branch, "item_code": self.item, "indent": 0}
+			for branch in branches
+		]
+		try:
+			frappe.set_user(user)
+			self.assertFalse(frappe.has_permission("Branch", "select"))
+			with patch.object(pending_rework, "_get_rows", return_value=rows):
+				result = run_query_report("Pending Rework", filters={}, ignore_prepared_report=True)
+		finally:
+			frappe.set_user("Administrator")
+		return [row["branch"] for row in result["result"]]
 
 	def test_contribution_reads_use_keyset_chunks(self) -> None:
 		scope = PoolScope(item_codes=["ITEM-1"])

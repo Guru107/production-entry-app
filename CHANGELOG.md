@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+-   Users without access to Branch, such as `PEA Read Only` and `PEA User`, can open Pending Rework on Frappe v15 again. It failed with "No permission to read Branch" as soon as a row had a Branch. Users restricted to a Branch still see only their own
 -   Report charts are readable again. Frappe charts have one vertical axis, so the Rejection/Rework Trend charts now show the rate as PPM bars (the rate line used to lie flat on zero beside the quantity bars), and the Pareto charts show each reason's share % beside the cumulative % line. The Trend and PPM charts name what they plot, and shorten their date labels to fit the number of bars, instead of cutting every date to "20..". Hovering a bar shows a rounded number. Quantities and percentages stay in the tables
 
 ## [1.8.2] - 2026-12-03

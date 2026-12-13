@@ -5,6 +5,7 @@ from collections.abc import Callable
 
 import frappe
 from frappe import _
+from frappe.permissions import get_user_permissions
 from frappe.utils import flt
 
 from production_entry_app.production_entry_app.report.report_utils import (
@@ -31,6 +32,14 @@ def execute(filters: dict | None = None) -> tuple[list[dict], list[dict]]:
 	return _get_columns(), _get_rows(filters)
 
 
+def _get_branch_field() -> dict[str, str]:
+	"""Frappe hides other branches' rows through this Link, so keep it for users with a Branch User Permission.
+	Branch is HR-only, though, and v15 blocks the whole report over a Link the user cannot select."""
+	if frappe.has_permission("Branch", "select") or get_user_permissions(frappe.session.user).get("Branch"):
+		return {"fieldtype": "Link", "options": "Branch"}
+	return {"fieldtype": "Data"}
+
+
 def _get_columns() -> list[dict]:
 	return apply_system_precision(
 		[
@@ -44,8 +53,7 @@ def _get_columns() -> list[dict]:
 			{
 				"label": _("Branch"),
 				"fieldname": "branch",
-				"fieldtype": "Link",
-				"options": "Branch",
+				**_get_branch_field(),
 				"width": 140,
 			},
 			{
