@@ -3340,6 +3340,9 @@ class TestProductionReports(FrappeTestCase):
 		self.assertEqual(int(rows[0]["shifts"]), 1)
 		self.assertEqual(chart.get("type"), "axis-mixed")
 		self.assertEqual(chart.get("data", {}).get("labels"), ["Crack", "Blank Cut", "Burr"])
+		# Share %, not quantity: the chart has one y-axis, shared with the cumulative % line.
+		self.assertEqual(chart["data"]["datasets"][0]["values"], [60.0, 30.0, 10.0])
+		self.assertEqual(chart["data"]["datasets"][1]["values"], [60.0, 90.0, 100.0])
 
 	def test_rejection_pareto_report_filters_workstation(self) -> None:
 		from production_entry_app.production_entry_app.report.rejection_pareto_report.rejection_pareto_report import (
@@ -3555,7 +3558,7 @@ class TestProductionReports(FrappeTestCase):
 		self.assertEqual(float(rows[0]["rejection_rate_pct"]), 10.0)
 		self.assertEqual(rows[1]["period"], "2026-06-13")
 		self.assertEqual(float(rows[1]["rejection_rate_pct"]), 10.0)
-		self.assertEqual(chart.get("type"), "axis-mixed")
+		self.assertEqual(chart.get("type"), "bar")
 		self.assertEqual(chart.get("data", {}).get("labels"), ["2026-06-12", "2026-06-13"])
 
 	def test_rejection_trend_report_ends_with_overall_row_recomputed_from_totals(self) -> None:
@@ -3592,7 +3595,7 @@ class TestProductionReports(FrappeTestCase):
 		self.assertEqual(float(overall["rejection_rate_pct"]), 2.5)
 		self.assertEqual(chart["data"]["labels"], ["2026-06-14", "2026-06-15"])
 
-	def test_rejection_trend_report_chart_preserves_raw_rate_values(self) -> None:
+	def test_rejection_trend_report_chart_plots_unrounded_ppm(self) -> None:
 		from production_entry_app.production_entry_app.report.rejection_trend_report.rejection_trend_report import (
 			execute,
 		)
@@ -3628,13 +3631,71 @@ class TestProductionReports(FrappeTestCase):
 		self.assertEqual(len(rows), 3)  # periods + Overall Row
 		self.assertAlmostEqual(float(rows[0]["rejection_rate_pct"]), expected_rate, delta=derived_abs_tol)
 		self.assertAlmostEqual(float(rows[1]["rejection_rate_pct"]), expected_rate, delta=derived_abs_tol)
-		self.assertEqual(chart.get("type"), "axis-mixed")
+		self.assertEqual(chart.get("type"), "bar")
+		self.assertEqual(len(chart["data"]["datasets"]), 1)
 		self.assertAlmostEqual(
-			float(chart["data"]["datasets"][1]["values"][0]), expected_rate, delta=derived_abs_tol
+			float(chart["data"]["datasets"][0]["values"][0]), expected_rate * 10_000, delta=derived_abs_tol
 		)
 		self.assertAlmostEqual(
-			float(chart["data"]["datasets"][1]["values"][1]), expected_rate, delta=derived_abs_tol
+			float(chart["data"]["datasets"][0]["values"][1]), expected_rate * 10_000, delta=derived_abs_tol
 		)
+
+	def test_rework_charts_keep_quantities_off_the_shared_axis(self) -> None:
+		from production_entry_app.production_entry_app.report.rework_pareto_report import rework_pareto_report
+		from production_entry_app.production_entry_app.report.rework_trend_report import rework_trend_report
+
+		pareto_rows = [
+			{"rejection_reason": "Crack", "rework_qty": 3000, "rework_pct": 75.0, "cumulative_pct": 75.0},
+			{"rejection_reason": "Burr", "rework_qty": 1000, "rework_pct": 25.0, "cumulative_pct": 100.0},
+		]
+		with patch.object(rework_pareto_report, "get_reason_pareto_rows", return_value=pareto_rows):
+			chart = rework_pareto_report.execute({})[3]
+		self.assertEqual([d["values"] for d in chart["data"]["datasets"]], [[75.0, 25.0], [75.0, 100.0]])
+		# Frappe rounds hover values only when the chart names their fieldtype.
+		self.assertEqual(chart["fieldtype"], "Percent")
+
+		trend_rows = [
+			{
+				"period": "2026-06",
+				"entries": 1,
+				"total_qty": 4000.0,
+				"rework_qty": 1000.0,
+				"non_rework_rejection_qty": 0.0,
+				"rework_rate_pct": 25.0,
+			}
+		]
+		with patch.object(rework_trend_report, "get_quality_trend_rows", return_value=trend_rows):
+			chart = rework_trend_report.execute({})[3]
+		# A one-period line chart draws nothing, so the rate is plotted as bars.
+		self.assertEqual(chart["type"], "bar")
+		self.assertEqual([d["values"] for d in chart["data"]["datasets"]], [[250_000.0]])
+		self.assertEqual(chart["title"], "Rework PPM")
+		self.assertEqual(chart["fieldtype"], "Float")
+
+	def test_ppm_bar_chart_shortens_dates_only_when_they_would_not_fit(self) -> None:
+		from production_entry_app.production_entry_app.report.report_utils import get_ppm_bar_chart
+
+		def labels(periods: list[str]) -> list[str]:
+			rows = [{"period": period, "qty": 1, "total_qty": 2} for period in periods]
+			return get_ppm_bar_chart(rows, "period", "qty", "PPM")["data"]["labels"]
+
+		days = [f"2026-10-{day:02d}" for day in range(1, 32)]
+		self.assertEqual(labels(days[:7]), days[:7])
+		self.assertEqual(labels(days[:8]), [f"10-{day:02d}" for day in range(1, 9)])
+		self.assertEqual(labels(days[:15]), [f"10-{day:02d}" for day in range(1, 16)])
+		self.assertEqual(labels(days[:16]), [f"{day:02d}" for day in range(1, 17)])
+		self.assertEqual(labels(days), [f"{day:02d}" for day in range(1, 32)])
+
+		# A week is labelled with its start date.
+		weeks = [f"{day} to 2026-12-31" for day in days[:8]]
+		self.assertEqual(labels(weeks[:1]), ["2026-10-01"])
+		self.assertEqual(labels(weeks), [f"10-{day:02d}" for day in range(1, 9)])
+
+		months = [f"{year}-{month:02d}" for year in (2025, 2026) for month in range(1, 13)]
+		self.assertEqual(labels(months[:7]), months[:7])
+		self.assertEqual(labels(months[:13])[-2:], ["25-12", "26-01"])
+		self.assertEqual(labels(months)[-2:], ["11", "12"])
+		self.assertIsNone(get_ppm_bar_chart([], "period", "qty", "PPM"))
 
 	def test_rejection_trend_report_weekly_aggregation(self) -> None:
 		from production_entry_app.production_entry_app.report.rejection_trend_report.rejection_trend_report import (

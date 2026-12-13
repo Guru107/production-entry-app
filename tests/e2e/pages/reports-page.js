@@ -206,6 +206,19 @@ class ReportsPage {
 		});
 	}
 
+	// Read the chart's data, not its markup: v16 has two chart libraries with different markup.
+	async getChartLabels() {
+		return await this.page.evaluate(
+			() => window.frappe.query_report.chart_options.data.labels
+		);
+	}
+
+	async getChartValues() {
+		return await this.page.evaluate(() =>
+			window.frappe.query_report.chart_options.data.datasets.map((dataset) => dataset.values)
+		);
+	}
+
 	async runWithDateRange(fromDate, toDate) {
 		const filters = await this.getFilterValues();
 		const currentFromDate = String(filters.from_date || "");

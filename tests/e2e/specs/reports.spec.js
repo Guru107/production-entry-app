@@ -461,6 +461,10 @@ test.describe("Production reports", () => {
 		expect(rows.length).toBeGreaterThan(0);
 		expect(rows.some((row) => row.rejection_reason === "Crack")).toBeTruthy();
 		expect(await reportsPage.hasChart()).toBeTruthy();
+		// Bars are share %, so they stay on the same 0-100 axis as the cumulative % line.
+		const chartValues = await reportsPage.getChartValues();
+		expect(chartValues[0]).toEqual([62.5, 37.5]);
+		expect(chartValues[1]).toEqual([62.5, 100]);
 	});
 
 	test("@regression Rejection Trend report supports daily and monthly grain", async ({
@@ -720,7 +724,11 @@ test.describe("Production reports", () => {
 		expect(trendRows.length).toBeGreaterThan(0);
 		const trendRow = trendRows.find((row) => Number(row.rework_qty || 0) > 0);
 		expect(Boolean(trendRow)).toBeTruthy();
-		expect(await reportsPage.hasChart()).toBeTruthy();
+		expect(await reportsPage.getChartLabels()).toEqual([ctx.shift_date]);
+		// One series in PPM: the rate % would round to 0 on the axis.
+		const trendValues = await reportsPage.getChartValues();
+		expect(trendValues).toHaveLength(1);
+		expect(trendValues[0][0]).toBeCloseTo((trendRow.rework_qty / trendRow.total_qty) * 1e6, 3);
 
 		await reportsPage.open("Rework PPM Report");
 		await reportsPage.runWithDateRange(ctx.shift_date, ctx.shift_date);
@@ -732,6 +740,8 @@ test.describe("Production reports", () => {
 		expect(ppmRows.length).toBeGreaterThan(0);
 		const ppmRow = ppmRows.find((row) => Number(row.ppm || 0) > 0);
 		expect(Boolean(ppmRow)).toBeTruthy();
+		expect(await reportsPage.getChartLabels()).toEqual([ctx.shift_date]);
+		expect((await reportsPage.getChartValues())[0][0]).toBeCloseTo(ppmRow.ppm, 3);
 	});
 
 	test("@regression Operator/Item/Workstation rework reports load with rework data", async ({

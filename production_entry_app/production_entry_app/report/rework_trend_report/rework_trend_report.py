@@ -6,7 +6,7 @@ from production_entry_app.production_entry_app.report.report_utils import (
 	PERCENT_SCALE,
 	apply_system_precision,
 	build_rate_overall_row,
-	get_bar_line_chart,
+	get_ppm_bar_chart,
 	get_quality_trend_rows,
 )
 
@@ -17,9 +17,7 @@ def execute(filters: dict | None = None) -> tuple[list[dict], list[dict], None, 
 	rows = get_quality_trend_rows(
 		filters, is_rework=True, quantity_field="rework_qty", rate_field="rework_rate_pct"
 	)
-	chart = get_bar_line_chart(
-		rows, "period", ("rework_qty", _("Rework Qty")), ("rework_rate_pct", _("Rework Rate %"))
-	)
+	chart = get_ppm_bar_chart(rows, "period", "rework_qty", _("Rework PPM"))
 	if rows:
 		rows = [
 			*rows,
