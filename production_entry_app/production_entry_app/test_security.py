@@ -49,7 +49,8 @@ class TestSecurityGuidelines(FrappeTestCase):
 		from production_entry_app.production_entry_app.doctype.shift.shift import Shift
 
 		for method in (reset_die_tool_counter, Shift.start_shift, Shift.end_shift, Shift.cancel_shift):
-			self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[method], ["POST"], method)
+			# v15 stores a list, v16 a tuple.
+			self.assertEqual(list(frappe.allowed_http_methods_for_whitelisted_func[method]), ["POST"], method)
 
 	def test_production_code_avoids_raw_sql_code_execution_and_direct_file_open(self) -> None:
 		violations = []
