@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+-   Nine more reports draw a chart above the table: Production OEE (Availability, Productivity, Quality and OEE per day), Monthly Production OEE and Workstation Efficiency (the 8 lowest workstations), the Workstation Rejection and Rework Reason Matrix (the 8 highest workstations, split by top 5 reasons and the rest), Item BOM Rejection and Rework Hotspots and Pending Rework (the top 5 items), and Daily Strokes SPM Monitor (strokes per day). Workstations without a Standard SPM are left out of the lowest-workstation charts, because their rate is unknown. The tables are unchanged
+
 ### Fixed
 
 -   Report charts are readable again. Frappe charts have one vertical axis, so the Rejection/Rework Trend charts now show the rate as PPM bars (the rate line used to lie flat on zero beside the quantity bars), and the Pareto charts show each reason's share % beside the cumulative % line. The Trend and PPM charts name what they plot, and shorten their date labels to fit the number of bars, instead of cutting every date to "20..". Hovering a bar shows a rounded number. Quantities and percentages stay in the tables

@@ -9,6 +9,7 @@ from frappe.utils import flt, get_datetime
 
 from production_entry_app.production_entry_app.report.report_utils import (
 	apply_system_precision,
+	build_chart,
 	build_overall_row,
 	build_stock_entry_filters,
 	completed_shift_filters,
@@ -17,6 +18,7 @@ from production_entry_app.production_entry_app.report.report_utils import (
 	get_entry_total_strokes,
 	get_loss_duration_minutes,
 	get_parent_quantity_metrics,
+	get_period_labels,
 	get_report_rows,
 	iter_stock_entries_in_chunks,
 	new_interactive_report_timeout_guard,
@@ -64,16 +66,42 @@ OEE_SUM_FIELDS = (
 )
 
 
-def execute(filters: dict | None = None) -> tuple[list[dict], list[dict]]:
+def execute(filters: dict | None = None) -> tuple[list[dict], list[dict], None, dict | None]:
 	filters = filters or {}
 	require_date_range(filters.get("from_date"), filters.get("to_date"))
 	reason_codes = _get_selected_reason_codes(filters)
 	columns = _get_columns(filters, reason_codes)
 	timeout_guard = new_interactive_report_timeout_guard(_("Production OEE Report"))
 	rows = get_rows_with_rollup_bases(filters, timeout_guard, reason_codes)
+	chart = _get_chart(rows)
 	if rows:
 		rows = [*rows, build_oee_overall_row(rows, "day", get_reason_fieldnames(reason_codes))]
-	return columns, [public_row(row) for row in rows]
+	return columns, [public_row(row) for row in rows], None, chart
+
+
+def _get_chart(rows: list[dict]) -> dict | None:
+	"""Availability, Productivity, Quality and OEE per day, from the day's summed bases (ADR 0010)."""
+	rows_by_day: dict[str, list[dict]] = {}
+	for row in rows:
+		rows_by_day.setdefault(str(row["day"]), []).append(row)
+	if not rows_by_day:
+		return None
+	days = [build_oee_overall_row(day_rows, "day") for day_rows in rows_by_day.values()]
+	return build_chart(
+		get_period_labels(list(rows_by_day)),
+		[
+			(label, [day[fieldname] for day in days])
+			for label, fieldname in (
+				(_("Availability (A)"), "availability_pct"),
+				(_("Productivity (P)"), "productivity_pct"),
+				(_("Quality (Q)"), "quality_pct"),
+				(_("OEE %"), "oee_mult_pct"),
+			)
+		],
+		# Frappe draws nothing for a line with one point.
+		type="line" if len(days) > 1 else "bar",
+		fieldtype="Percent",
+	)
 
 
 def get_rows_with_rollup_bases(

@@ -23,6 +23,14 @@ async function expectBoldOverallLabel(page, reportsPage) {
 	return overallRow;
 }
 
+async function expectChart(page, reportsPage, labels, values) {
+	await expect(page.locator(".chart-wrapper svg").first()).toBeVisible();
+	expect(await reportsPage.getChartLabels()).toEqual(labels);
+	if (values) {
+		expect(await reportsPage.getChartValues()).toEqual(values);
+	}
+}
+
 async function setupFreshContext(page, prefix) {
 	await cleanupE2E(page, prefix);
 	return await bootstrapE2E(page, prefix);
@@ -161,6 +169,14 @@ test.describe("Production reports", () => {
 		expect(labels.filter((label) => label.includes("OEE"))).toEqual(["Avg. OEE", "OEE %"]);
 		expect(seededRow).toHaveProperty("oee_mult_pct");
 		expect(seededRow).toHaveProperty("oee_avg_pct");
+		await expectChart(
+			page,
+			reportsPage,
+			[seeded.production_date],
+			["availability_pct", "productivity_pct", "quality_pct", "oee_mult_pct"].map(
+				(field) => [expect.closeTo(seededRow[field], 3)]
+			)
+		);
 
 		// The Overall Row closes the report; with one Workstation filtered it matches that row.
 		const overallRow = rows[rows.length - 1];
@@ -404,6 +420,7 @@ test.describe("Production reports", () => {
 
 		const rows = await reportsPage.getRows();
 		expect(rows.some((row) => row.workstation === ctx.workstation)).toBeTruthy();
+		await expectChart(page, reportsPage, [ctx.workstation]);
 	});
 
 	test("@regression Die Tool report honors item filter and shows maintenance columns", async ({
@@ -529,6 +546,7 @@ test.describe("Production reports", () => {
 		expect(rows.some((row) => row.workstation === ctx.workstation)).toBeTruthy();
 		const labels = await reportsPage.getColumnLabels();
 		expect(labels).toContain("Crack");
+		await expectChart(page, reportsPage, [ctx.workstation], [[6], [3]]);
 	});
 
 	test("@regression Operator rejection report shows top reasons and rates", async ({ page }) => {
@@ -589,6 +607,7 @@ test.describe("Production reports", () => {
 			rows.some((row) => String(row.dominant_reason || "").includes("Blank Cut"))
 		).toBeTruthy();
 		await expectBoldOverallLabel(page, reportsPage);
+		await expectChart(page, reportsPage, [ctx.fg_item], [[7]]);
 	});
 
 	test("@regression Rework Pareto report renders seeded rework data", async ({ page }) => {
@@ -651,6 +670,7 @@ test.describe("Production reports", () => {
 		expect(Number(summary.pool_balance_difference)).toBe(0);
 		expect(detail).toBeTruthy();
 		expect(Number(detail.flagged_rework_qty)).toBe(5);
+		await expectChart(page, reportsPage, [ctx.fg_item], [[5]]);
 	});
 
 	test("@regression PEA Read Only can open Pending Rework without source access", async ({
@@ -780,6 +800,7 @@ test.describe("Production reports", () => {
 		await reportsPage.waitForRows(1);
 		const itemRows = await reportsPage.getRows();
 		expect(itemRows.some((row) => row.item_code === ctx.fg_item)).toBeTruthy();
+		await expectChart(page, reportsPage, [ctx.fg_item], [[5]]);
 
 		await reportsPage.open("Workstation Rework Reason Matrix");
 		await reportsPage.runWithDateRange(ctx.shift_date, ctx.shift_date);
@@ -789,6 +810,38 @@ test.describe("Production reports", () => {
 		await reportsPage.waitForRows(1);
 		const workstationRows = await reportsPage.getRows();
 		expect(workstationRows.some((row) => row.workstation === ctx.workstation)).toBeTruthy();
+		await expectChart(page, reportsPage, [ctx.workstation], [[5]]);
+	});
+
+	test("@regression Monthly OEE and Daily Strokes reports draw their charts", async ({
+		page,
+	}) => {
+		const ctx = await setupFreshContext(page, lifecycle.getPrefix());
+		await createSubmittedStockEntryForReports(page, ctx, 0);
+		const reportsPage = new ReportsPage(page);
+
+		await reportsPage.open("Monthly Production OEE Report");
+		const [year, month] = ctx.shift_date.split("-").map(Number);
+		await reportsPage.setFilterByFieldname("year", String(year));
+		await reportsPage.setFilterByFieldname("month", String(month));
+		await reportsPage.setFilterByFieldname("custom_pea_workstation", ctx.workstation);
+		await reportsPage.clickRefresh();
+		await reportsPage.waitForRows(1);
+		const [monthRow] = await reportsPage.getRows();
+		await expectChart(
+			page,
+			reportsPage,
+			[ctx.workstation],
+			[[expect.closeTo(monthRow.oee_mult_pct, 3)]]
+		);
+
+		await reportsPage.open("Daily Strokes SPM Monitor");
+		await reportsPage.runWithDateRange(ctx.shift_date, ctx.shift_date);
+		await reportsPage.setFilterByFieldname("custom_pea_operator", ctx.operator);
+		await reportsPage.clickRefresh();
+		await reportsPage.waitForRows(1);
+		const [strokesRow] = await reportsPage.getRows();
+		await expectChart(page, reportsPage, [ctx.shift_date], [[strokesRow.total_strokes]]);
 	});
 
 	test("@regression report date range prevents from_date > to_date", async ({ page }) => {

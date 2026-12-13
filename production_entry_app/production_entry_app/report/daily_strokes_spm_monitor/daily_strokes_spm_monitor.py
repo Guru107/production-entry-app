@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections import defaultdict
+
 from frappe import _
 from frappe.utils import flt
 
 from production_entry_app.production_entry_app.report.report_utils import (
 	MINUTES_PER_HOUR,
 	apply_system_precision,
+	build_chart,
 	build_overall_row,
 	build_stock_entry_filters,
 	get_entry_production_minutes,
@@ -13,17 +16,31 @@ from production_entry_app.production_entry_app.report.report_utils import (
 	get_entry_total_strokes,
 	get_parent_loss_metrics,
 	get_parent_quantity_metrics,
+	get_period_labels,
 	iter_stock_entries_in_chunks,
 	safe_ratio,
 	sum_rows,
 )
 
 
-def execute(filters: dict | None = None) -> tuple[list[dict], list[dict]]:
+def execute(filters: dict | None = None) -> tuple[list[dict], list[dict], None, dict | None]:
 	filters = filters or {}
 	columns = _get_columns(filters)
 	rows = _get_rows(filters)
-	return columns, rows
+	return columns, rows, None, _get_chart(rows)
+
+
+def _get_chart(rows: list[dict]) -> dict | None:
+	strokes_by_day: defaultdict[str, float] = defaultdict(float)
+	for row in rows:
+		if not row.get("is_overall"):
+			strokes_by_day[row["date"]] += row["total_strokes"]
+	if not strokes_by_day:
+		return None
+	title = _("Total Strokes")
+	return build_chart(
+		get_period_labels(list(strokes_by_day)), [(title, list(strokes_by_day.values()))], title=title
+	)
 
 
 def _get_columns(filters: dict) -> list[dict]:

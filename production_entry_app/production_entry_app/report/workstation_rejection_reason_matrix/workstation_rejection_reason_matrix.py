@@ -8,7 +8,7 @@ from production_entry_app.production_entry_app.report.report_utils import (
 )
 
 
-def execute(filters: dict | None = None):
+def execute(filters: dict | None = None) -> tuple[list[dict], list[dict], None, dict | None]:
 	return get_reason_matrix_report(
 		filters or {},
 		is_rework=False,
