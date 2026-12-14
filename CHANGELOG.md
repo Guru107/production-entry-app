@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-14
+
 ### Added
 
 -   Nine more reports draw a chart above the table: Production OEE (Availability, Productivity, Quality and OEE per day), Monthly Production OEE and Workstation Efficiency (the 8 lowest workstations), the Workstation Rejection and Rework Reason Matrix (the 8 highest workstations, split by top 5 reasons and the rest), Item BOM Rejection and Rework Hotspots and Pending Rework (the top 5 items), and Daily Strokes SPM Monitor (strokes per day). Workstations without a Standard SPM are left out of the lowest-workstation charts, because their rate is unknown. The tables are unchanged. A chart leaves out the rows Frappe hides from the user's table
