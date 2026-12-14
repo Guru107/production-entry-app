@@ -11,6 +11,8 @@ from frappe.utils import flt
 from production_entry_app.production_entry_app.report.report_utils import (
 	apply_system_precision,
 	get_report_rows,
+	get_top_items_chart,
+	get_visible_rows,
 	new_interactive_report_timeout_guard,
 )
 from production_entry_app.production_entry_app.rework import (
@@ -27,9 +29,13 @@ _MAX_CONTRIBUTION_ROWS = 10_000
 _BIN_ITEM_CHUNK_SIZE = 200
 
 
-def execute(filters: dict | None = None) -> tuple[list[dict], list[dict]]:
+def execute(filters: dict | None = None) -> tuple[list[dict], list[dict], None, dict | None]:
 	filters = filters or {}
-	return _get_columns(), _hide_other_branches(_get_rows(filters))
+	columns = _get_columns()
+	rows = _hide_other_branches(_get_rows(filters))
+	pools = [row for row in get_visible_rows(columns, rows) if row["indent"] == 0]
+	chart = get_top_items_chart(pools, "derived_pending_qty", _("Items with the Most Pending Rework"))
+	return columns, rows, None, chart
 
 
 def _hide_other_branches(rows: list[dict]) -> list[dict]:

@@ -390,7 +390,7 @@ class TestProductionReports(FrappeTestCase):
 			execute,
 		)
 
-		columns, _rows = execute({"from_date": "2090-04-01", "to_date": "2090-04-30"})
+		columns, _rows, *_ = execute({"from_date": "2090-04-01", "to_date": "2090-04-30"})
 		fieldnames = [column.get("fieldname") for column in columns]
 		self.assertEqual(
 			fieldnames,
@@ -433,7 +433,7 @@ class TestProductionReports(FrappeTestCase):
 			rejection_qty=0,
 			shift_name=shift.name,
 		)
-		_, rows = execute({"from_date": "2026-06-03", "to_date": "2026-06-03"})
+		_, rows, *_ = execute({"from_date": "2026-06-03", "to_date": "2026-06-03"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertNotIn("quality_total", rows[0])
 		self.assertNotIn("production_mins_sum", rows[0])
@@ -444,7 +444,7 @@ class TestProductionReports(FrappeTestCase):
 			execute,
 		)
 
-		columns, _rows = execute({"year": 2026, "month": 6})
+		columns, _rows, *_ = execute({"year": 2026, "month": 6})
 		fieldnames = [column.get("fieldname") for column in columns]
 		self.assertEqual(
 			fieldnames,
@@ -493,11 +493,11 @@ class TestProductionReports(FrappeTestCase):
 				shift_name=shift.name,
 			)
 
-		_daily_columns, daily_rows = daily_execute({"from_date": "2026-06-01", "to_date": "2026-06-02"})
+		_daily_columns, daily_rows, *_ = daily_execute({"from_date": "2026-06-01", "to_date": "2026-06-02"})
 		self.assertEqual(len(daily_rows), 3)  # two days + Overall Row
 		daily_rows = daily_rows[:-1]
 
-		_, rows = execute({"year": 2026, "month": 6})
+		_, rows, *_ = execute({"year": 2026, "month": 6})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		row = rows[0]
 		self.assertEqual(row["month"], "2026-06")
@@ -528,7 +528,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		_, rows = execute({"year": 2026, "month": 7})
+		_, rows, *_ = execute({"year": 2026, "month": 7})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertEqual(rows[0]["month"], "2026-07")
 		self.assertEqual(float(rows[0]["running_time"]), 0.0)
@@ -542,7 +542,7 @@ class TestProductionReports(FrappeTestCase):
 		)
 
 		ensure_downtime_reason("01")
-		columns, _rows = execute({"year": 2026, "month": 6, "downtime_reason": ["01"]})
+		columns, _rows, *_ = execute({"year": 2026, "month": 6, "downtime_reason": ["01"]})
 		fieldnames = [column.get("fieldname") for column in columns]
 		self.assertIn("reason_01_1st", fieldnames)
 		self.assertIn("reason_01_2nd", fieldnames)
@@ -559,11 +559,11 @@ class TestProductionReports(FrappeTestCase):
 
 		self._seed_two_day_oee_fixture()
 
-		_daily_columns, daily_rows = daily_execute({"from_date": "2026-08-01", "to_date": "2026-08-02"})
+		_daily_columns, daily_rows, *_ = daily_execute({"from_date": "2026-08-01", "to_date": "2026-08-02"})
 		self.assertEqual(len(daily_rows), 3)  # two days + Overall row
 		self.assertEqual([float(row["oee_mult_pct"]) for row in daily_rows[:2]], [12.5, 0.0])
 
-		_, rows = execute({"year": 2026, "month": 8})
+		_, rows, *_ = execute({"year": 2026, "month": 8})
 		self.assertEqual(len(rows), 2)  # one workstation + Overall row
 		month_row = rows[0]
 		# Naive average of daily OEE% would be 6.25; summed bases yield Q=96% and OEE=12%.
@@ -665,7 +665,7 @@ class TestProductionReports(FrappeTestCase):
 
 		self._seed_two_day_oee_fixture()
 
-		_columns, rows = daily_execute({"from_date": "2026-08-01", "to_date": "2026-08-02"})
+		_columns, rows, *_ = daily_execute({"from_date": "2026-08-01", "to_date": "2026-08-02"})
 
 		self.assertEqual(len(rows), 3)
 		overall = rows[-1]
@@ -682,7 +682,7 @@ class TestProductionReports(FrappeTestCase):
 			execute as daily_execute,
 		)
 
-		_columns, rows = daily_execute({"from_date": "2026-09-01", "to_date": "2026-09-02"})
+		_columns, rows, *_ = daily_execute({"from_date": "2026-09-01", "to_date": "2026-09-02"})
 		self.assertEqual(rows, [])
 
 	def test_monthly_production_oee_report_ends_with_overall_row(self) -> None:
@@ -692,7 +692,7 @@ class TestProductionReports(FrappeTestCase):
 
 		self._seed_two_day_oee_fixture()
 
-		_columns, rows = execute({"year": 2026, "month": 8})
+		_columns, rows, *_ = execute({"year": 2026, "month": 8})
 
 		self.assertEqual(len(rows), 2)
 		month_row, overall = rows
@@ -736,7 +736,7 @@ class TestProductionReports(FrappeTestCase):
 		)
 
 		ensure_downtime_reason("04")
-		columns, _rows = execute(
+		columns, _rows, *_ = execute(
 			{"from_date": "2090-04-01", "to_date": "2090-04-30", "downtime_reason": ["21", "01", "04"]}
 		)
 		fieldnames = [column.get("fieldname") for column in columns]
@@ -787,7 +787,7 @@ class TestProductionReports(FrappeTestCase):
 			('["01", "04"]', True),
 		):
 			with self.subTest(value=value):
-				columns, _rows = execute(
+				columns, _rows, *_ = execute(
 					{"from_date": "2090-04-01", "to_date": "2090-04-30", "downtime_reason": value}
 				)
 				fieldnames = [column.get("fieldname") for column in columns]
@@ -963,7 +963,7 @@ class TestProductionReports(FrappeTestCase):
 		)
 		self.assertEqual(stock_entry.docstatus, 1)
 
-		_, rows = execute({"from_date": "2026-06-01", "to_date": "2026-06-01"})
+		_, rows, *_ = execute({"from_date": "2026-06-01", "to_date": "2026-06-01"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertEqual(str(rows[0]["day"]), "2026-06-01")
 		self.assertEqual(float(rows[0]["availability_pct"]), 100.0)
@@ -1004,7 +1004,7 @@ class TestProductionReports(FrappeTestCase):
 			total_strokes=40,
 			shift_name=shift.name,
 		)
-		_, rows = execute({"from_date": "2026-06-01", "to_date": "2026-06-01"})
+		_, rows, *_ = execute({"from_date": "2026-06-01", "to_date": "2026-06-01"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertEqual(float(rows[0]["total_strokes"]), 70.0)
 		self.assertEqual(float(rows[0]["rejection"]), 5.0)
@@ -1055,7 +1055,7 @@ class TestProductionReports(FrappeTestCase):
 			entry_ok_quantities.append(float(entry.custom_pea_ok_qty))
 			shift_snapshots.append(get_shift_summary(shift.name)["snapshot"])
 
-		_, rows = execute({"from_date": "2026-06-08", "to_date": "2026-06-09"})
+		_, rows, *_ = execute({"from_date": "2026-06-08", "to_date": "2026-06-09"})
 
 		self.assertEqual(entry_ok_quantities, [95.0, 95.0])
 		self.assertEqual([float(row["ok_qty"]) for row in shift_snapshots], [95.0, 95.0])
@@ -1094,7 +1094,7 @@ class TestProductionReports(FrappeTestCase):
 			shift_name=shift_2.name,
 			unplanned_losses=[{"downtime_reason": "21", "start_time": "18:00:00", "end_time": "19:00:00"}],
 		)
-		_, rows = execute(
+		_, rows, *_ = execute(
 			{
 				"from_date": "2026-06-02",
 				"to_date": "2026-06-02",
@@ -1144,7 +1144,7 @@ class TestProductionReports(FrappeTestCase):
 			shift_name=shift_2.name,
 			unplanned_losses=[{"downtime_reason": "21", "start_time": "18:00:00", "end_time": "19:00:00"}],
 		)
-		_, rows = execute({"from_date": "2026-06-02", "to_date": "2026-06-02"})
+		_, rows, *_ = execute({"from_date": "2026-06-02", "to_date": "2026-06-02"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		row = rows[0]
 		self.assertNotIn("reason_01_1st", row)
@@ -1171,7 +1171,7 @@ class TestProductionReports(FrappeTestCase):
 			unplanned_losses=[{"downtime_reason": "00", "start_time": "23:30:00", "end_time": "00:30:00"}],
 		)
 
-		_, rows = execute({"from_date": "2026-06-09", "to_date": "2026-06-09", "downtime_reason": ["00"]})
+		_, rows, *_ = execute({"from_date": "2026-06-09", "to_date": "2026-06-09", "downtime_reason": ["00"]})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		row = rows[0]
 		self.assertEqual(float(row["reason_00_1st"]), 0.0)
@@ -1211,7 +1211,7 @@ class TestProductionReports(FrappeTestCase):
 			],
 		)
 
-		_, rows = execute({"from_date": "2026-06-07", "to_date": "2026-06-07", "downtime_reason": ["01"]})
+		_, rows, *_ = execute({"from_date": "2026-06-07", "to_date": "2026-06-07", "downtime_reason": ["01"]})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		row = rows[0]
 		self.assertEqual(float(row["reason_01_1st"]), 0.0)
@@ -1243,7 +1243,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		columns, rows = execute({"from_date": "2026-07-01", "to_date": "2026-07-01"})
+		columns, rows, *_ = execute({"from_date": "2026-07-01", "to_date": "2026-07-01"})
 		machine_downtime_columns = [
 			column for column in columns if column.get("fieldname") == "machine_downtime"
 		]
@@ -1288,7 +1288,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		_, rows = execute({"from_date": "2026-07-02", "to_date": "2026-07-02", "downtime_reason": ["01"]})
+		_, rows, *_ = execute({"from_date": "2026-07-02", "to_date": "2026-07-02", "downtime_reason": ["01"]})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		row = rows[0]
 		self.assertEqual(float(row["reason_01_1st"]), 0.5)
@@ -1320,7 +1320,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		_, rows = execute({"from_date": "2026-07-03", "to_date": "2026-07-03"})
+		_, rows, *_ = execute({"from_date": "2026-07-03", "to_date": "2026-07-03"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		row = rows[0]
 		self.assertAlmostEqual(float(row["avl_time_hrs"]), 7.5, places=2)
@@ -1391,7 +1391,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="05",
 		)
 
-		_, rows = execute({"from_date": "2026-07-04", "to_date": "2026-07-04"})
+		_, rows, *_ = execute({"from_date": "2026-07-04", "to_date": "2026-07-04"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertEqual(float(rows[0]["machine_downtime"]), 2.0)
 		self.assertEqual(float(rows[0]["running_time"]), 6.0)
@@ -1427,7 +1427,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		_, rows = execute({"from_date": "2026-07-05", "to_date": "2026-07-05"})
+		_, rows, *_ = execute({"from_date": "2026-07-05", "to_date": "2026-07-05"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertEqual(float(rows[0]["machine_downtime"]), 1.0)
 		self.assertEqual(float(rows[0]["avl_time_hrs"]), 8.0)
@@ -1461,7 +1461,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		_, rows = execute({"from_date": "2026-07-06", "to_date": "2026-07-06"})
+		_, rows, *_ = execute({"from_date": "2026-07-06", "to_date": "2026-07-06"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertEqual(float(rows[0]["machine_downtime"]), 1.0)
 		self.assertEqual(float(rows[0]["avl_time_hrs"]), 16.0)
@@ -1496,7 +1496,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		_, rows = execute({"from_date": "2026-07-11", "to_date": "2026-07-11"})
+		_, rows, *_ = execute({"from_date": "2026-07-11", "to_date": "2026-07-11"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertEqual(float(rows[0]["machine_downtime"]), 0.5)
 
@@ -1528,7 +1528,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		_, rows = execute({"from_date": "2026-07-12", "to_date": "2026-07-12"})
+		_, rows, *_ = execute({"from_date": "2026-07-12", "to_date": "2026-07-12"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		# Shift 2's downtime counts, so Shift 2's available time counts too (ADR 0004, #259).
 		self.assertEqual(float(rows[0]["avl_time_hrs"]), 16.0)
@@ -1578,7 +1578,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		_, rows = execute({"from_date": "2095-03-01", "to_date": "2095-03-01"})
+		_, rows, *_ = execute({"from_date": "2095-03-01", "to_date": "2095-03-01"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		row = rows[0]
 		self.assertEqual(float(row["avl_time_hrs"]), 15.0)
@@ -1604,7 +1604,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		_, rows = execute({"from_date": "2095-03-02", "to_date": "2095-03-02"})
+		_, rows, *_ = execute({"from_date": "2095-03-02", "to_date": "2095-03-02"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertAlmostEqual(float(rows[0]["avl_time_hrs"]), 7.5, places=2)
 		self.assertEqual(float(rows[0]["machine_downtime"]), 1.0)
@@ -1637,7 +1637,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		_, rows = execute({"from_date": "2095-03-03", "to_date": "2095-03-03"})
+		_, rows, *_ = execute({"from_date": "2095-03-03", "to_date": "2095-03-03"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertEqual(float(rows[0]["avl_time_hrs"]), 8.0)
 		self.assertEqual(float(rows[0]["machine_downtime"]), 1.0)
@@ -1667,7 +1667,7 @@ class TestProductionReports(FrappeTestCase):
 			],
 		)
 
-		_, rows = execute({"from_date": "2095-03-04", "to_date": "2095-03-04", "downtime_reason": ["00"]})
+		_, rows, *_ = execute({"from_date": "2095-03-04", "to_date": "2095-03-04", "downtime_reason": ["00"]})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertAlmostEqual(float(rows[0]["reason_00_2nd"]), 70 / 60, places=4)
 		self.assertAlmostEqual(float(rows[0]["total_loss_time"]), 70 / 60, places=4)
@@ -1706,7 +1706,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		_, rows = execute({"from_date": "2026-07-07", "to_date": "2026-07-07"})
+		_, rows, *_ = execute({"from_date": "2026-07-07", "to_date": "2026-07-07"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertEqual(float(rows[0]["machine_downtime"]), 0.5)
 
@@ -1742,7 +1742,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		_, rows = execute({"from_date": "2026-07-08", "to_date": "2026-07-08"})
+		_, rows, *_ = execute({"from_date": "2026-07-08", "to_date": "2026-07-08"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertEqual(float(rows[0]["machine_downtime"]), 0.5)
 
@@ -1771,7 +1771,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		_, rows = execute({"from_date": "2026-07-09", "to_date": "2026-07-09"})
+		_, rows, *_ = execute({"from_date": "2026-07-09", "to_date": "2026-07-09"})
 		production_row = next(row for row in rows if row["workstation"] == "Report Workstation")
 		self.assertEqual(float(production_row["machine_downtime"]), 0.0)
 		self.assertEqual(float(production_row["running_time"]), 8.0)
@@ -1806,7 +1806,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		_, rows = execute(
+		_, rows, *_ = execute(
 			{
 				"from_date": "2026-07-10",
 				"to_date": "2026-07-10",
@@ -1832,7 +1832,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		columns, rows = execute({"from_date": "2026-07-13", "to_date": "2026-07-13"})
+		columns, rows, *_ = execute({"from_date": "2026-07-13", "to_date": "2026-07-13"})
 		downtime_fieldnames = [
 			column.get("fieldname")
 			for column in columns
@@ -1881,7 +1881,7 @@ class TestProductionReports(FrappeTestCase):
 			],
 		)
 
-		_, rows = execute({"from_date": "2026-06-18", "to_date": "2026-06-18", "downtime_reason": ["01"]})
+		_, rows, *_ = execute({"from_date": "2026-06-18", "to_date": "2026-06-18", "downtime_reason": ["01"]})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		row = rows[0]
 		self.assertEqual(float(row["reason_01_1st"]), 1.5)
@@ -1904,7 +1904,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		_, rows = execute(
+		_, rows, *_ = execute(
 			{
 				"from_date": "2026-07-14",
 				"to_date": "2026-07-14",
@@ -1928,7 +1928,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		_, rows = execute({"from_date": "2026-07-15", "to_date": "2026-07-15"})
+		_, rows, *_ = execute({"from_date": "2026-07-15", "to_date": "2026-07-15"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertAlmostEqual(float(rows[0]["avl_time_hrs"]), 7.5, places=2)
 		self.assertEqual(float(rows[0]["machine_downtime"]), 1.0)
@@ -1951,7 +1951,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		_, rows = execute({"from_date": "2026-07-21", "to_date": "2026-07-21"})
+		_, rows, *_ = execute({"from_date": "2026-07-21", "to_date": "2026-07-21"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertEqual(float(rows[0]["avl_time_hrs"]), 8.0)
 		self.assertEqual(float(rows[0]["machine_downtime"]), 1.0)
@@ -1980,7 +1980,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		_, rows = execute(
+		_, rows, *_ = execute(
 			{
 				"from_date": "2026-07-16",
 				"to_date": "2026-07-16",
@@ -2014,7 +2014,7 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		_, rows = execute({"from_date": "2026-07-17", "to_date": "2026-07-17"})
+		_, rows, *_ = execute({"from_date": "2026-07-17", "to_date": "2026-07-17"})
 		row = next(item for item in rows if item["workstation"] == "Report Workstation")
 		self.assertEqual(float(row["machine_downtime"]), 1.0)
 		self.assertEqual(float(row["avl_time_hrs"]), 8.0)
@@ -2027,7 +2027,7 @@ class TestProductionReports(FrappeTestCase):
 		shift = self._create_shift_for_label("2026-07-18", "1", clear_planned_losses=True)
 		frappe.db.set_value("Shift", shift.name, "status", "Completed", update_modified=False)
 
-		_, rows = execute({"from_date": "2026-07-18", "to_date": "2026-07-18"})
+		_, rows, *_ = execute({"from_date": "2026-07-18", "to_date": "2026-07-18"})
 		self.assertEqual(rows, [])
 
 	def test_production_oee_report_ignores_downtime_on_a_running_or_draft_shift(self) -> None:
@@ -2053,8 +2053,8 @@ class TestProductionReports(FrappeTestCase):
 			downtime_reason="00",
 		)
 
-		_, running_rows = execute({"from_date": "2026-07-19", "to_date": "2026-07-19"})
-		_, draft_rows = execute({"from_date": "2026-07-20", "to_date": "2026-07-20"})
+		_, running_rows, *_ = execute({"from_date": "2026-07-19", "to_date": "2026-07-19"})
+		_, draft_rows, *_ = execute({"from_date": "2026-07-20", "to_date": "2026-07-20"})
 		self.assertEqual(running_rows, [])
 		self.assertEqual(draft_rows, [])
 
@@ -2079,7 +2079,7 @@ class TestProductionReports(FrappeTestCase):
 			unplanned_losses=[{"downtime_reason": "00", "start_time": "12:00:00", "end_time": "14:00:00"}],
 		)
 
-		_, rows = execute({"from_date": "2026-06-03", "to_date": "2026-06-03"})
+		_, rows, *_ = execute({"from_date": "2026-06-03", "to_date": "2026-06-03"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertEqual(float(rows[0]["avl_time_hrs"]), 8.0)
 		self.assertEqual(float(rows[0]["running_time"]), 6.0)
@@ -2103,7 +2103,7 @@ class TestProductionReports(FrappeTestCase):
 			unplanned_losses=[{"downtime_reason": "00", "start_time": "10:00:00", "end_time": "10:00:20"}],
 		)
 
-		_, rows = execute({"from_date": "2026-06-13", "to_date": "2026-06-13"})
+		_, rows, *_ = execute({"from_date": "2026-06-13", "to_date": "2026-06-13"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		row = rows[0]
 		expected_total_loss_time = (20 / 60) / 60
@@ -2144,7 +2144,7 @@ class TestProductionReports(FrappeTestCase):
 			shift_name=shift_2.name,
 		)
 
-		_, rows = execute({"from_date": "2026-08-10", "to_date": "2026-08-10"})
+		_, rows, *_ = execute({"from_date": "2026-08-10", "to_date": "2026-08-10"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertEqual(float(rows[0]["avl_time_hrs"]), 16.0)
 
@@ -2180,7 +2180,7 @@ class TestProductionReports(FrappeTestCase):
 			workstation=other_workstation,
 		)
 
-		_, rows = execute({"from_date": "2026-08-11", "to_date": "2026-08-11"})
+		_, rows, *_ = execute({"from_date": "2026-08-11", "to_date": "2026-08-11"})
 		self.assertEqual(len(rows), 3)  # data rows + Overall Row
 		by_workstation = {row["workstation"]: row for row in rows}
 		self.assertEqual(float(by_workstation["Report Workstation"]["avl_time_hrs"]), 8.0)
@@ -2204,7 +2204,7 @@ class TestProductionReports(FrappeTestCase):
 			shift_name=shift_1.name,
 		)
 
-		_, rows = execute({"from_date": "2026-08-12", "to_date": "2026-08-12"})
+		_, rows, *_ = execute({"from_date": "2026-08-12", "to_date": "2026-08-12"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertEqual(float(rows[0]["avl_time_hrs"]), 8.0)
 
@@ -2225,7 +2225,7 @@ class TestProductionReports(FrappeTestCase):
 			shift_name=shift.name,
 		)
 
-		_, rows = execute({"from_date": "2026-06-12", "to_date": "2026-06-12"})
+		_, rows, *_ = execute({"from_date": "2026-06-12", "to_date": "2026-06-12"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		# 8-hour shift with default planned losses totaling 30 minutes.
 		self.assertAlmostEqual(float(rows[0]["avl_time_hrs"]), 7.5, places=2)
@@ -2251,7 +2251,7 @@ class TestProductionReports(FrappeTestCase):
 			shift_name=shift.name,
 		)
 
-		_, rows = execute({"from_date": "2026-06-10", "to_date": "2026-06-10"})
+		_, rows, *_ = execute({"from_date": "2026-06-10", "to_date": "2026-06-10"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertEqual(float(rows[0]["avl_time_hrs"]), 8.0)
 
@@ -2271,7 +2271,7 @@ class TestProductionReports(FrappeTestCase):
 			shift_name="",
 		)
 
-		_, rows = execute({"from_date": "2026-06-11", "to_date": "2026-06-11"})
+		_, rows, *_ = execute({"from_date": "2026-06-11", "to_date": "2026-06-11"})
 		self.assertEqual(rows, [])
 
 	def test_production_oee_report_zero_production_time_uses_workstation_standard_spm(self) -> None:
@@ -2300,7 +2300,7 @@ class TestProductionReports(FrappeTestCase):
 			{"custom_pea_production_time_mins": 0, "custom_pea_actual_duration_mins": 0},
 			update_modified=False,
 		)
-		_, rows = execute({"from_date": "2026-06-04", "to_date": "2026-06-04"})
+		_, rows, *_ = execute({"from_date": "2026-06-04", "to_date": "2026-06-04"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertEqual(float(rows[0]["std_spm"]), 2.0)
 		self.assertEqual(float(rows[0]["productivity_pct"]), 12.5)
@@ -2341,7 +2341,7 @@ class TestProductionReports(FrappeTestCase):
 			"Stock Entry", second_entry.name, "custom_pea_standard_spm", 9, update_modified=False
 		)
 
-		_, rows = execute({"from_date": "2026-06-12", "to_date": "2026-06-12"})
+		_, rows, *_ = execute({"from_date": "2026-06-12", "to_date": "2026-06-12"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		# Equal 30-minute production windows: (2*30 + 9*30) / 60 = 5.5
 		self.assertEqual(float(rows[0]["std_spm"]), 5.5)
@@ -2364,7 +2364,7 @@ class TestProductionReports(FrappeTestCase):
 			complete_shift=False,
 		)
 
-		_, rows = execute({"from_date": "2026-07-01", "to_date": "2026-07-01"})
+		_, rows, *_ = execute({"from_date": "2026-07-01", "to_date": "2026-07-01"})
 		self.assertEqual(rows, [])
 
 		running_doc = frappe.get_doc("Shift", shift.name)
@@ -2374,7 +2374,7 @@ class TestProductionReports(FrappeTestCase):
 		frappe.db.delete("Loss Entry", {"parenttype": "Shift", "parent": shift.name})
 		frappe.db.set_value("Shift", shift.name, "status", "Completed", update_modified=False)
 
-		_, rows = execute({"from_date": "2026-07-01", "to_date": "2026-07-01"})
+		_, rows, *_ = execute({"from_date": "2026-07-01", "to_date": "2026-07-01"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertEqual(float(rows[0]["avl_time_hrs"]), 10.0)
 
@@ -2519,7 +2519,7 @@ class TestProductionReports(FrappeTestCase):
 			(workstation_execute, "workstation_efficiency_pct"),
 		):
 			with self.subTest(report=efficiency_field):
-				_, rows = execute({"from_date": "2026-06-16", "to_date": "2026-06-16"})
+				_, rows, *_ = execute({"from_date": "2026-06-16", "to_date": "2026-06-16"})
 				self.assertEqual(len(rows), 2)  # group + Overall Row
 				self.assertEqual(float(rows[0]["good_qty"]), 100.0)
 				self.assertEqual(float(rows[0]["rejection_qty"]), 20.0)
@@ -2634,7 +2634,7 @@ class TestProductionReports(FrappeTestCase):
 			shift_name=shift.name,
 		)
 
-		_, rows = execute({"from_date": "2026-06-03", "to_date": "2026-06-03"})
+		_, rows, *_ = execute({"from_date": "2026-06-03", "to_date": "2026-06-03"})
 		self.assertEqual(len(rows), 2)  # group + Overall Row
 		self.assertEqual(rows[0]["workstation"], "Report Workstation")
 		self.assertEqual(int(rows[0]["entries"]), 1)
@@ -2664,7 +2664,7 @@ class TestProductionReports(FrappeTestCase):
 			],
 		)
 
-		_, rows = execute({"from_date": "2026-06-15", "to_date": "2026-06-15"})
+		_, rows, *_ = execute({"from_date": "2026-06-15", "to_date": "2026-06-15"})
 		self.assertEqual(len(rows), 2)  # group + Overall Row
 		# 90 strokes over 30 minutes production time => 3 SPM, standard=3 => 100% efficiency.
 		self.assertAlmostEqual(float(rows[0]["actual_spm"]), 3.0, places=3)
@@ -2702,7 +2702,7 @@ class TestProductionReports(FrappeTestCase):
 			shift_name=shift.name,
 		)
 
-		_, rows = execute({"from_date": "2026-06-15", "to_date": "2026-06-15"})
+		_, rows, *_ = execute({"from_date": "2026-06-15", "to_date": "2026-06-15"})
 		self.assertEqual(len(rows), 2)  # group + Overall Row
 		self.assertAlmostEqual(float(rows[0]["actual_spm"]), 3.333, places=3)
 		self.assertEqual(float(rows[0]["standard_spm"]), 4.0)
@@ -2751,7 +2751,7 @@ class TestProductionReports(FrappeTestCase):
 			(execute_workstation, "workstation_efficiency_pct"),
 		):
 			with self.subTest(efficiency_field=efficiency_field):
-				_, rows = execute(filters)
+				_, rows, *_ = execute(filters)
 				self.assertEqual(len(rows), 2)  # group + Overall Row
 				self.assertAlmostEqual(float(rows[0]["actual_spm"]), 15.0, places=3)
 				self.assertAlmostEqual(float(rows[0]["standard_spm"]), 15.0, places=3)
@@ -2974,11 +2974,11 @@ class TestProductionReports(FrappeTestCase):
 		operator_columns, operator_rows = operator_execute(
 			{"from_date": "2094-06-07", "to_date": "2094-06-07"}
 		)
-		workstation_columns, workstation_rows = workstation_execute(
+		workstation_columns, workstation_rows, *_ = workstation_execute(
 			{"from_date": "2094-06-07", "to_date": "2094-06-07"}
 		)
-		_, oee_rows = oee_execute({"from_date": "2094-06-07", "to_date": "2094-06-07"})
-		daily_columns, daily_rows = daily_execute(
+		_, oee_rows, *_ = oee_execute({"from_date": "2094-06-07", "to_date": "2094-06-07"})
+		daily_columns, daily_rows, *_ = daily_execute(
 			{
 				"from_date": "2094-06-07",
 				"to_date": "2094-06-07",
@@ -3196,9 +3196,9 @@ class TestProductionReports(FrappeTestCase):
 			execute as workstation_execute,
 		)
 
-		_, oee_rows = oee_execute({"from_date": "2026-07-01", "to_date": "2026-07-01"})
+		_, oee_rows, *_ = oee_execute({"from_date": "2026-07-01", "to_date": "2026-07-01"})
 		_, operator_rows = operator_execute({"from_date": "2026-07-01", "to_date": "2026-07-01"})
-		_, workstation_rows = workstation_execute({"from_date": "2026-07-01", "to_date": "2026-07-01"})
+		_, workstation_rows, *_ = workstation_execute({"from_date": "2026-07-01", "to_date": "2026-07-01"})
 		self.assertEqual(oee_rows, [])
 		self.assertEqual(operator_rows, [])
 		self.assertEqual(workstation_rows, [])
@@ -3258,7 +3258,7 @@ class TestProductionReports(FrappeTestCase):
 
 		filters = {"from_date": "2026-06-05", "to_date": "2026-06-05", "fg_item": self.fg_item}
 		_, operator_rows = operator_execute(filters)
-		_, workstation_rows = workstation_execute(filters)
+		_, workstation_rows, *_ = workstation_execute(filters)
 		self.assertEqual(len(operator_rows), 2)  # group + Overall Row
 		self.assertEqual(float(operator_rows[0]["total_units"]), 100.0)
 		self.assertEqual(len(workstation_rows), 2)  # group + Overall Row
@@ -3288,7 +3288,7 @@ class TestProductionReports(FrappeTestCase):
 
 		filters = {"from_date": "2026-06-06", "to_date": "2026-06-06"}
 		_, operator_rows = operator_execute(filters)
-		_, workstation_rows = workstation_execute(filters)
+		_, workstation_rows, *_ = workstation_execute(filters)
 		self.assertEqual(len(operator_rows), 2)  # group + Overall Row
 		self.assertEqual(operator_rows[0]["operator"], "Unassigned")
 		self.assertEqual(len(workstation_rows), 2)  # group + Overall Row
@@ -3501,8 +3501,8 @@ class TestProductionReports(FrappeTestCase):
 		_, trend_rows, _, _ = rejection_trend_execute({"from_date": "2026-07-10", "to_date": "2026-07-10"})
 		_, ppm_rows, _, _ = rejection_ppm_execute({"from_date": "2026-07-10", "to_date": "2026-07-10"})
 		_, operator_rows = operator_rejection_execute({"from_date": "2026-07-10", "to_date": "2026-07-10"})
-		_, hotspot_rows = rejection_hotspots_execute({"from_date": "2026-07-10", "to_date": "2026-07-10"})
-		_, matrix_rows = rejection_matrix_execute({"from_date": "2026-07-10", "to_date": "2026-07-10"})
+		_, hotspot_rows, *_ = rejection_hotspots_execute({"from_date": "2026-07-10", "to_date": "2026-07-10"})
+		_, matrix_rows, *_ = rejection_matrix_execute({"from_date": "2026-07-10", "to_date": "2026-07-10"})
 
 		self.assertEqual(len(pareto_rows), 1)
 		self.assertEqual(pareto_rows[0]["rejection_reason"], "Crack")
@@ -3835,7 +3835,7 @@ class TestProductionReports(FrappeTestCase):
 			breakup_rows=[{"rejection_reason": "Blank Cut", "qty": 4}],
 		)
 
-		columns, rows = execute({"from_date": "2026-06-23", "to_date": "2026-06-23", "top_n_reasons": 2})
+		columns, rows, *_ = execute({"from_date": "2026-06-23", "to_date": "2026-06-23", "top_n_reasons": 2})
 		column_labels = [col.get("label") for col in columns]
 		self.assertIn("Crack", column_labels)
 		self.assertIn("Blank Cut", column_labels)
@@ -3889,7 +3889,7 @@ class TestProductionReports(FrappeTestCase):
 			breakup_rows=[{"rejection_reason": "Burr", "qty": 3}],
 		)
 
-		_, rows = execute(
+		_, rows, *_ = execute(
 			{
 				"from_date": "2026-06-24",
 				"to_date": "2026-06-24",
@@ -4108,7 +4108,7 @@ class TestProductionReports(FrappeTestCase):
 			breakup_rows=[{"rejection_reason": "Blank Cut", "qty": 4}],
 		)
 
-		_, rows = execute({"from_date": "2026-06-27", "to_date": "2026-06-27"})
+		_, rows, *_ = execute({"from_date": "2026-06-27", "to_date": "2026-06-27"})
 		self.assertEqual(len(rows), 3)  # two items + Overall Row
 		self.assertEqual(rows[0]["item_code"], self.fg_item)
 		self.assertEqual(float(rows[0]["total_qty"]), 100.0)
@@ -4192,7 +4192,7 @@ class TestProductionReports(FrappeTestCase):
 			breakup_rows=[{"rejection_reason": "Burr", "qty": 9}],
 		)
 
-		_, rows = execute({"from_date": "2026-06-28", "to_date": "2026-06-28", "fg_item": self.fg_item})
+		_, rows, *_ = execute({"from_date": "2026-06-28", "to_date": "2026-06-28", "fg_item": self.fg_item})
 		self.assertEqual(len(rows), 2)  # item/BOM rows + Overall Row
 		self.assertEqual(rows[0]["item_code"], self.fg_item)
 		self.assertEqual(float(rows[0]["rejection_qty"]), 5.0)
@@ -4642,7 +4642,7 @@ class TestProductionReports(FrappeTestCase):
 			],
 		)
 
-		_, rows = execute({"from_date": "2026-07-08", "to_date": "2026-07-08"})
+		_, rows, *_ = execute({"from_date": "2026-07-08", "to_date": "2026-07-08"})
 		self.assertEqual(len(rows), 2)  # item/BOM rows + Overall Row
 		self.assertEqual(rows[0]["item_code"], self.fg_item)
 		self.assertEqual(float(rows[0]["rework_qty"]), 6.0)
@@ -4676,7 +4676,7 @@ class TestProductionReports(FrappeTestCase):
 			],
 		)
 
-		columns, rows = execute({"from_date": "2026-07-09", "to_date": "2026-07-09", "top_n_reasons": 3})
+		columns, rows, *_ = execute({"from_date": "2026-07-09", "to_date": "2026-07-09", "top_n_reasons": 3})
 		self.assertIn("Crack", [col.get("label") for col in columns])
 		self.assertEqual(len(rows), 2)  # workstation + Overall Row
 		self.assertEqual(float(rows[0]["total_rework_qty"]), 5.0)
@@ -4707,7 +4707,7 @@ class TestProductionReports(FrappeTestCase):
 			patch.object(report, "apply_system_precision", side_effect=lambda columns: columns),
 			patch.object(report, "_", side_effect=lambda text: f"translated:{text}"),
 		):
-			_rows, rows = workstation_rework_reason_matrix.execute(
+			_rows, rows, *_ = workstation_rework_reason_matrix.execute(
 				{"from_date": "2026-07-10", "to_date": "2026-07-10"}
 			)
 
@@ -4718,7 +4718,7 @@ class TestProductionReports(FrappeTestCase):
 			execute,
 		)
 
-		columns, _ = execute({"from_date": "2090-04-01", "to_date": "2090-04-30"})
+		columns, _, *_ = execute({"from_date": "2090-04-01", "to_date": "2090-04-30"})
 		fieldnames = [c["fieldname"] for c in columns]
 		self.assertIn("operator", fieldnames)
 		self.assertEqual(
@@ -4742,7 +4742,7 @@ class TestProductionReports(FrappeTestCase):
 			execute,
 		)
 
-		columns, _ = execute(
+		columns, _, *_ = execute(
 			{
 				"from_date": "2090-04-01",
 				"to_date": "2090-04-30",
@@ -4802,7 +4802,7 @@ class TestProductionReports(FrappeTestCase):
 			}
 		).insert(ignore_permissions=True)
 
-		_, rows = execute({"from_date": "2026-09-01", "to_date": "2026-09-01"})
+		_, rows, *_ = execute({"from_date": "2026-09-01", "to_date": "2026-09-01"})
 		self.assertEqual(len(rows), 2)  # data rows + Overall Row
 		self.assertEqual(float(rows[0]["total_strokes"]), 41.0)
 
@@ -4839,7 +4839,7 @@ class TestProductionReports(FrappeTestCase):
 		self._configure_mock_joint_entry(shearing_entry, operation=shearing, total_strokes=41)
 		self._configure_mock_joint_entry(blanking_entry, operation=blanking, total_strokes=55)
 
-		_, rows = execute(
+		_, rows, *_ = execute(
 			{
 				"from_date": "2026-09-02",
 				"to_date": "2026-09-02",
@@ -4882,7 +4882,7 @@ class TestProductionReports(FrappeTestCase):
 		self._configure_mock_joint_entry(shearing_entry, operation=shearing, total_strokes=41)
 		self._configure_mock_joint_entry(blanking_entry, operation=blanking, total_strokes=55)
 
-		_, rows = execute(
+		_, rows, *_ = execute(
 			{
 				"from_date": "2026-09-03",
 				"to_date": "2026-09-03",
@@ -4998,7 +4998,7 @@ class TestProductionReports(FrappeTestCase):
 			stock_entry_type=shearing,
 		)
 
-		_, rows = execute({"from_date": "2090-09-06", "to_date": "2090-09-06"})
+		_, rows, *_ = execute({"from_date": "2090-09-06", "to_date": "2090-09-06"})
 		data_rows = [row for row in rows if row.get("date") != "Overall"]
 		self.assertEqual(len(data_rows), 1)
 		self.assertEqual(data_rows[0]["operation"], shearing)
@@ -5022,7 +5022,7 @@ class TestProductionReports(FrappeTestCase):
 				shift_name=shift.name,
 			)
 
-		_, rows = execute({"from_date": "2090-09-08", "to_date": "2090-09-09"})
+		_, rows, *_ = execute({"from_date": "2090-09-08", "to_date": "2090-09-09"})
 
 		overall = rows[-1]
 		data_rows = rows[:-1]
@@ -5070,7 +5070,7 @@ class TestProductionReports(FrappeTestCase):
 			stock_entry_type=blanking,
 		)
 
-		_, rows = execute(
+		_, rows, *_ = execute(
 			{
 				"from_date": "2090-09-07",
 				"to_date": "2090-09-07",
@@ -5142,7 +5142,7 @@ class TestProductionReports(FrappeTestCase):
 			],
 		)
 
-		_, rows = execute(
+		_, rows, *_ = execute(
 			{
 				"from_date": "2080-05-10",
 				"to_date": "2080-05-10",
@@ -5200,7 +5200,7 @@ class TestProductionReports(FrappeTestCase):
 			"Stock Entry", entry.name, "custom_pea_production_time_mins", 20 / 60, update_modified=False
 		)
 
-		_, rows = execute(
+		_, rows, *_ = execute(
 			{
 				"from_date": "2082-05-11",
 				"to_date": "2082-05-11",
@@ -5247,7 +5247,7 @@ class TestProductionReports(FrappeTestCase):
 			shift_name=shift2.name,
 		)
 
-		_, rows = execute(
+		_, rows, *_ = execute(
 			{
 				"from_date": "2081-06-01",
 				"to_date": "2081-06-02",
@@ -5270,7 +5270,7 @@ class TestProductionReports(FrappeTestCase):
 			execute,
 		)
 
-		_, rows = execute({"from_date": "2079-04-01", "to_date": "2079-04-30"})
+		_, rows, *_ = execute({"from_date": "2079-04-01", "to_date": "2079-04-30"})
 		self.assertEqual(rows, [])
 
 	def test_daily_strokes_spm_monitor_skips_entries_without_production_date(self) -> None:
@@ -5349,7 +5349,7 @@ class TestProductionReports(FrappeTestCase):
 			shift_name=shift.name,
 		)
 
-		_, rows = execute(
+		_, rows, *_ = execute(
 			{
 				"from_date": "2092-01-01",
 				"to_date": "2092-01-31",
@@ -5375,7 +5375,7 @@ class TestProductionReports(FrappeTestCase):
 			shift_name=shift.name,
 		)
 
-		_, rows = execute(
+		_, rows, *_ = execute(
 			{
 				"from_date": "2092-10-01",
 				"to_date": "2093-09-30",
@@ -5844,7 +5844,7 @@ class TestProductionReports(FrappeTestCase):
 	def _assert_matrix_lists_only_matching_line_reasons(self, execute, joint, total_field: str) -> None:
 		for filters, qty in self._joint_line_filter_cases(joint):
 			with self.subTest(filters=filters):
-				_, rows = execute(filters)
+				_, rows, *_ = execute(filters)
 				if not qty:
 					self.assertEqual(rows, [])
 					continue
@@ -5873,7 +5873,7 @@ class TestProductionReports(FrappeTestCase):
 	) -> None:
 		for filters, qty in self._joint_line_filter_cases(joint):
 			with self.subTest(filters=filters):
-				_, rows = execute(filters)
+				_, rows, *_ = execute(filters)
 				self.assertEqual(flt(rows[0]["total_qty"]), 100.0)
 				self.assertEqual(flt(rows[0][qty_field]), qty)
 				self.assertEqual(rows[0]["top_3_reasons"], "Crack (10)" if qty else "")
@@ -6077,7 +6077,7 @@ class TestProductionReports(FrappeTestCase):
 		)
 		filters = {"from_date": "2026-06-07", "to_date": "2026-06-07"}
 
-		_, monitor_rows = monitor_execute(filters)
+		_, monitor_rows, *_ = monitor_execute(filters)
 		_, operator_rows = operator_execute(filters)
 
 		self.assertEqual(float(monitor_rows[0]["prod_time_hrs"]), 0.0)
@@ -6105,7 +6105,7 @@ class TestProductionReports(FrappeTestCase):
 				breakup_rows=[{"rejection_reason": reason, "qty": qty}],
 			)
 
-		columns, rows = execute({"from_date": "2026-06-08", "to_date": "2026-06-08"})
+		columns, rows, *_ = execute({"from_date": "2026-06-08", "to_date": "2026-06-08"})
 
 		reason_columns = {column["label"]: column["fieldname"] for column in columns[3:]}
 		self.assertEqual(set(reason_columns), set(reasons))
@@ -6147,7 +6147,7 @@ class TestProductionReports(FrappeTestCase):
 				breakup_rows=[{"rejection_reason": reason, "qty": 4}],
 			)
 
-		columns, rows = execute(
+		columns, rows, *_ = execute(
 			{"from_date": "2026-06-09", "to_date": "2026-06-09", "custom_pea_workstation": workstation_2}
 		)
 

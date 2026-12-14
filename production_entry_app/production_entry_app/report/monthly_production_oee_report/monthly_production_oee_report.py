@@ -12,11 +12,12 @@ from production_entry_app.production_entry_app.report.production_oee_report impo
 )
 from production_entry_app.production_entry_app.report.report_utils import (
 	apply_system_precision,
+	get_lowest_workstations_chart,
 	new_interactive_report_timeout_guard,
 )
 
 
-def execute(filters: dict | None = None) -> tuple[list[dict], list[dict]]:
+def execute(filters: dict | None = None) -> tuple[list[dict], list[dict], None, dict | None]:
 	filters = filters or {}
 	reason_codes = daily_oee._get_selected_reason_codes(filters)
 	columns = _get_columns(filters, reason_codes)
@@ -27,7 +28,10 @@ def execute(filters: dict | None = None) -> tuple[list[dict], list[dict]]:
 			*rows,
 			daily_oee.build_oee_overall_row(rows, "month", daily_oee.get_reason_fieldnames(reason_codes)),
 		]
-	return columns, [daily_oee.public_row(row) for row in rows]
+	chart = get_lowest_workstations_chart(
+		rows, "oee_mult_pct", "std_spm", _("Workstations with the Lowest OEE %")
+	)
+	return columns, [daily_oee.public_row(row) for row in rows], None, chart
 
 
 def _get_columns(filters: dict | None = None, reason_codes: list[str] | None = None) -> list[dict]:

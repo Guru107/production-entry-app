@@ -5,18 +5,23 @@ from frappe import _
 from production_entry_app.production_entry_app.report.report_utils import (
 	apply_system_precision,
 	get_item_bom_quality_hotspot_rows,
+	get_top_items_chart,
+	get_visible_rows,
 	new_interactive_report_timeout_guard,
 )
 
 
-def execute(filters: dict | None = None):
+def execute(filters: dict | None = None) -> tuple[list[dict], list[dict], None, dict | None]:
 	filters = filters or {}
 	columns = _get_columns()
 	rows = _get_rows(
 		filters,
 		timeout_guard=new_interactive_report_timeout_guard(_("Item BOM Rejection Hotspots Report")),
 	)
-	return columns, rows
+	chart = get_top_items_chart(
+		get_visible_rows(columns, rows), "rejection_qty", _("Items with the Most Rejections")
+	)
+	return columns, rows, None, chart
 
 
 def _get_columns() -> list[dict]:

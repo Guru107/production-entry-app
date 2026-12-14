@@ -4,6 +4,7 @@ from frappe import _
 from frappe.utils import flt
 
 from production_entry_app.production_entry_app.report.report_utils import (
+	PERCENT_SCALE,
 	accumulate_efficiency_aggregate,
 	apply_system_precision,
 	build_efficiency_rows_with_overall,
@@ -11,21 +12,32 @@ from production_entry_app.production_entry_app.report.report_utils import (
 	get_entry_production_minutes,
 	get_entry_raw_duration_minutes,
 	get_entry_total_strokes,
+	get_lowest_workstations_chart,
 	get_parent_quantity_metrics,
+	get_visible_rows,
 	iter_stock_entries_in_chunks,
 	new_efficiency_aggregates,
 	new_interactive_report_timeout_guard,
 )
 
 
-def execute(filters: dict | None = None):
+def execute(filters: dict | None = None) -> tuple[list[dict], list[dict], None, dict | None]:
 	filters = filters or {}
 	columns = _get_columns()
 	rows = _get_rows(
 		filters,
 		timeout_guard=new_interactive_report_timeout_guard(_("Workstation Efficiency Report")),
 	)
-	return columns, rows
+	return columns, rows, None, _get_chart(get_visible_rows(columns, rows))
+
+
+def _get_chart(rows: list[dict]) -> dict | None:
+	chart = get_lowest_workstations_chart(
+		rows, "workstation_efficiency_pct", "standard_spm", _("Workstations with the Lowest Efficiency %")
+	)
+	if chart:
+		chart["data"]["yMarkers"] = [{"label": _("Standard"), "value": PERCENT_SCALE}]
+	return chart
 
 
 def _get_columns() -> list[dict]:

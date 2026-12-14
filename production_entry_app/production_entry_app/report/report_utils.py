@@ -8,6 +8,7 @@ from typing import Any, NamedTuple
 
 import frappe
 from frappe import _
+from frappe.desk.query_report import get_filtered_data
 from frappe.model.base_document import BaseDocument
 from frappe.query_builder import Case, DocType
 from frappe.query_builder.functions import Sum
@@ -1065,6 +1066,12 @@ _MAX_TOP_N_REASONS: int = 20
 # the last two parts ("11-01", or "26-11" for a month).
 _MAX_FULL_PERIOD_LABELS: int = 7
 _MAX_TWO_PART_PERIOD_LABELS: int = 15
+# Bars whose names stay recognisable on a chart; the tables list everything.
+_MAX_CHART_WORKSTATIONS: int = 8
+_MAX_CHART_ITEMS: int = 5
+_MAX_CHART_REASONS: int = 5
+# v16 gives each long name its own row; v15 ignores these keys and draws upright bars.
+_LONG_NAME_BAR_OPTIONS: dict[str, int] = {"horizontal": 1, "labelWidth": 240}
 
 
 def get_total_produced_qty(entry: dict, entry_metrics: dict) -> float:
@@ -1128,7 +1135,7 @@ def normalize_top_n_reasons(value: Any) -> int:
 	return min(max(top_n, 1), _MAX_TOP_N_REASONS)
 
 
-def _get_period_labels(periods: list[str]) -> list[str]:
+def get_period_labels(periods: list[str]) -> list[str]:
 	"""Shorten ISO dates, months and "start to end" weeks (shown by start date) to fit their bars."""
 	starts = [period.split(" ")[0] for period in periods]
 	if len(starts) <= _MAX_FULL_PERIOD_LABELS:
@@ -1139,28 +1146,73 @@ def _get_period_labels(periods: list[str]) -> list[str]:
 	return [start[-2:] for start in starts]
 
 
-def get_ppm_bar_chart(rows: list[dict], label_field: str, quantity_field: str, title: str) -> dict | None:
-	"""PPM bars per period; PPM because Frappe rounds axis numbers, so a 0.03 % rate would read 0."""
-	if not rows:
-		return None
+def get_visible_rows(columns: list[dict], rows: list[dict]) -> list[dict]:
+	"""Rows to chart when a report has Link columns: Frappe hides table rows by User Permission, not chart data."""
+	return get_filtered_data("Shift", columns, rows, frappe.session.user)
+
+
+def build_chart(labels: list[str], series: list[tuple[str, list[float]]], **options: Any) -> dict:
+	"""Bar chart of (name, values) series; `options` add or replace chart keys."""
 	return {
 		"data": {
-			"labels": _get_period_labels([row[label_field] for row in rows]),
-			"datasets": [
-				{
-					"name": title,
-					"values": [
-						safe_ratio(row[quantity_field], row["total_qty"], PPM_MULTIPLIER) for row in rows
-					],
-				}
-			],
+			"labels": labels,
+			"datasets": [{"name": name, "values": values} for name, values in series],
 		},
-		"title": title,
 		"type": "bar",
 		"fieldtype": "Float",
 		"height": 280,
 		"axisOptions": {"xAxisMode": "tick", "xIsSeries": 1},
+		**options,
 	}
+
+
+def get_top_items_chart(rows: list[dict], quantity_field: str, title: str) -> dict | None:
+	"""Items with the most quantity, each added up over its rows (BOMs or rework pools)."""
+	totals: defaultdict[str, float] = defaultdict(float)
+	for row in rows:
+		if not row.get("is_overall"):
+			totals[row["item_code"]] += flt(row.get(quantity_field))
+	top = sorted(
+		((item, qty) for item, qty in totals.items() if qty > 0), key=lambda total: (-total[1], total[0])
+	)[:_MAX_CHART_ITEMS]
+	if not top:
+		return None
+	return build_chart(
+		[item for item, _qty in top],
+		[(title, [qty for _item, qty in top])],
+		title=title,
+		barOptions=_LONG_NAME_BAR_OPTIONS,
+	)
+
+
+def get_lowest_workstations_chart(
+	rows: list[dict], rate_field: str, standard_spm_field: str, title: str
+) -> dict | None:
+	"""Workstations with the lowest rate. Without a Standard SPM the rate reads 0 but means unknown, so skip."""
+	lowest = sorted(
+		(row for row in rows if not row.get("is_overall") and flt(row[standard_spm_field]) > 0),
+		key=lambda row: (flt(row[rate_field]), row["workstation"]),
+	)[:_MAX_CHART_WORKSTATIONS]
+	if not lowest:
+		return None
+	return build_chart(
+		[row["workstation"] for row in lowest],
+		[(title, [flt(row[rate_field]) for row in lowest])],
+		title=title,
+		fieldtype="Percent",
+		barOptions=_LONG_NAME_BAR_OPTIONS,
+	)
+
+
+def get_ppm_bar_chart(rows: list[dict], label_field: str, quantity_field: str, title: str) -> dict | None:
+	"""PPM bars per period; PPM because Frappe rounds axis numbers, so a 0.03 % rate would read 0."""
+	if not rows:
+		return None
+	return build_chart(
+		get_period_labels([row[label_field] for row in rows]),
+		[(title, [safe_ratio(row[quantity_field], row["total_qty"], PPM_MULTIPLIER) for row in rows])],
+		title=title,
+	)
 
 
 def get_bar_line_chart(
@@ -1470,14 +1522,40 @@ def get_reason_matrix_rows(
 	return rows, reason_order
 
 
+def _get_reason_matrix_chart(
+	rows: list[dict], reason_order: list[str], total_field: str, total_label: str
+) -> dict | None:
+	"""Workstations with the most quantity, each split into its top reasons and the rest."""
+	if not rows:
+		return None
+	top = sorted(rows, key=lambda row: (-flt(row[total_field]), row["workstation"]))[:_MAX_CHART_WORKSTATIONS]
+	series = [
+		(_(reason), [flt(row[reason_matrix_fieldname(index)]) for row in top])
+		for index, reason in enumerate(reason_order[:_MAX_CHART_REASONS])
+	]
+	precision = get_report_float_precision()
+	other = [
+		flt(flt(row[total_field]) - sum(values[index] for _reason, values in series), precision)
+		for index, row in enumerate(top)
+	]
+	if any(other):
+		series.append((_("Other Reasons"), other))
+	return build_chart(
+		[row["workstation"] for row in top],
+		series,
+		title=total_label,
+		barOptions={**_LONG_NAME_BAR_OPTIONS, "stacked": 1},
+	)
+
+
 def get_reason_matrix_report(
 	filters: dict,
 	*,
 	is_rework: bool,
 	total_field: str,
 	total_label: str,
-) -> tuple[list[dict], list[dict]]:
-	"""Columns and rows (with the summed Overall row) for the workstation reason matrices."""
+) -> tuple[list[dict], list[dict], None, dict | None]:
+	"""Columns, rows (with the summed Overall row) and chart for the workstation reason matrices."""
 	rows, reason_order = get_reason_matrix_rows(
 		filters,
 		normalize_top_n_reasons(filters.get("top_n_reasons")),
@@ -1485,10 +1563,11 @@ def get_reason_matrix_report(
 		total_field=total_field,
 	)
 	columns = get_reason_matrix_columns(reason_order, total_field, total_label)
+	chart = _get_reason_matrix_chart(rows, reason_order, total_field, total_label)
 	if rows:
 		sum_fields = ("entries", total_field, *[reason_matrix_fieldname(i) for i in range(len(reason_order))])
 		rows = [*rows, build_summed_overall_row(rows, "workstation", sum_fields)]
-	return columns, rows
+	return columns, rows, None, chart
 
 
 def get_operator_quality_rows(

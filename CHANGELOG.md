@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+-   Nine more reports draw a chart above the table: Production OEE (Availability, Productivity, Quality and OEE per day), Monthly Production OEE and Workstation Efficiency (the 8 lowest workstations), the Workstation Rejection and Rework Reason Matrix (the 8 highest workstations, split by top 5 reasons and the rest), Item BOM Rejection and Rework Hotspots and Pending Rework (the top 5 items), and Daily Strokes SPM Monitor (strokes per day). Workstations without a Standard SPM are left out of the lowest-workstation charts, because their rate is unknown. The tables are unchanged. A chart leaves out the rows Frappe hides from the user's table
+
 ### Fixed
 
 -   `PEA Read Only` users can open Daily Strokes SPM Monitor and Operator Daily SPM Report on Frappe v15 again, and pick a value in the Operation report filter. Both reports failed with "No permission to read Operation". The role can now select Operation, but still cannot read or change it

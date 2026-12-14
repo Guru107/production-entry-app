@@ -38,7 +38,7 @@ class TestPendingReworkReport(FrappeTestCase):
 		self._insert_rework_consumption(2)
 		self._set_bin_balance(3)
 
-		columns, rows = pending_rework.execute({"item_code": self.item})
+		columns, rows, *_ = pending_rework.execute({"item_code": self.item})
 
 		self.assertEqual(
 			[column["fieldname"] for column in columns],
