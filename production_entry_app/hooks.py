@@ -208,6 +208,7 @@ fixtures = [
 					"pea-read-only-fiscal-year",
 					"pea-read-only-bom",
 					"pea-read-only-item",
+					"pea-read-only-operation",
 					"pea-read-only-workstation",
 					"pea-user-stock-settings",
 				],

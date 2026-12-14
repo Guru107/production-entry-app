@@ -5,6 +5,7 @@ from collections.abc import Callable
 
 import frappe
 from frappe import _
+from frappe.permissions import get_allowed_docs_for_doctype, get_user_permissions
 from frappe.utils import flt
 
 from production_entry_app.production_entry_app.report.report_utils import (
@@ -29,10 +30,26 @@ _BIN_ITEM_CHUNK_SIZE = 200
 
 def execute(filters: dict | None = None) -> tuple[list[dict], list[dict], None, dict | None]:
 	filters = filters or {}
-	rows = _get_rows(filters)
+	rows = _hide_other_branches(_get_rows(filters))
 	pools = [row for row in rows if row["indent"] == 0]
 	chart = get_top_items_chart(pools, "derived_pending_qty", _("Items with the Most Pending Rework"))
 	return _get_columns(), rows, None, chart
+
+
+def _hide_other_branches(rows: list[dict]) -> list[dict]:
+	"""Apply Branch User Permissions here: v15 ignores them for users whose roles cannot select Branch."""
+	permissions = get_user_permissions(frappe.session.user).get("Branch", [])
+	allowed = get_allowed_docs_for_doctype(permissions, "Stock Entry")
+	if not allowed:
+		return rows
+	return [row for row in rows if not row["branch"] or row["branch"] in allowed]
+
+
+def _get_branch_field() -> dict[str, str]:
+	"""Branch is HR-only, and v15 blocks the whole report over a Link the user cannot select."""
+	if frappe.has_permission("Branch", "select"):
+		return {"fieldtype": "Link", "options": "Branch"}
+	return {"fieldtype": "Data"}
 
 
 def _get_columns() -> list[dict]:
@@ -48,8 +65,7 @@ def _get_columns() -> list[dict]:
 			{
 				"label": _("Branch"),
 				"fieldname": "branch",
-				"fieldtype": "Link",
-				"options": "Branch",
+				**_get_branch_field(),
 				"width": 140,
 			},
 			{

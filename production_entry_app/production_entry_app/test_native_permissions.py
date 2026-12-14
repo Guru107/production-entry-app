@@ -1,8 +1,16 @@
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
+from production_entry_app.production_entry_app.report.daily_strokes_spm_monitor import (
+	daily_strokes_spm_monitor,
+)
+from production_entry_app.production_entry_app.report.operator_daily_spm_report import (
+	operator_daily_spm_report,
+)
 from production_entry_app.production_entry_app.utils.test_bootstrap import (
 	bootstrap_manufacturing_test_context,
 	ensure_branch,
@@ -21,6 +29,7 @@ PEA_STANDARD_DEPENDENCY_DOCTYPES: tuple[str, ...] = (
 	"BOM",
 	"BOM Item",
 	"Item",
+	"Operation",
 	"Workstation",
 	"Warehouse",
 	"UOM",
@@ -31,6 +40,7 @@ PEA_REPORT_FILTER_STANDARD_DOCTYPES: tuple[str, ...] = (
 	"Fiscal Year",
 	"BOM",
 	"Item",
+	"Operation",
 	"Workstation",
 )
 
@@ -288,6 +298,33 @@ class TestNativeShiftPermissions(FrappeTestCase):
 			frappe.set_user(email)
 			for report_name in report_names:
 				self.assertEqual(get_report_doc(report_name).name, report_name)
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_pea_read_only_can_run_reports_with_an_operation_column(self) -> None:
+		# v15 rejects a Link column whose doctype the user cannot select, once a row fills it.
+		from frappe.desk.query_report import run
+
+		email = f"test_native_operation_readonly_{frappe.generate_hash(length=6)}@example.com"
+		_ensure_user_with_exact_roles(email, ("PEA Read Only",))
+		dates = {"from_date": "2026-07-06", "to_date": "2026-07-06"}
+
+		try:
+			frappe.set_user(email)
+			for name, report in (
+				("Daily Strokes SPM Monitor", daily_strokes_spm_monitor),
+				("Operator Daily SPM Report", operator_daily_spm_report),
+			):
+				with (
+					self.subTest(report=name),
+					patch.object(
+						report,
+						"_get_rows",
+						return_value=[{"date": "2026-07-06", "operation": "Blanking", "total_strokes": 1.0}],
+					),
+				):
+					rows = run(name, filters=dict(dates), ignore_prepared_report=True)["result"]
+					self.assertEqual(rows[0]["operation"], "Blanking")
 		finally:
 			frappe.set_user("Administrator")
 
