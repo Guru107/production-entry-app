@@ -148,7 +148,9 @@ Production Entry App owns `Shift.branch` only. The production ERPNext instance o
 copies `Shift.branch` to `Stock Entry.branch` only if that host-owned field already exists; otherwise it skips
 the handoff safely and leaves branch/header-detail synchronization to the production instance. Reports read
 through `frappe.qb`/`frappe.get_all`, which bypass native User Permissions, so they remain cross-branch visible
-by design; app-side branch filtering of reports is rejected.
+by design; app-side branch filtering of reports is rejected. The one exception is Pending Rework, which has a
+Branch column: it hides other branches' rows from users with a Branch User Permission, because Frappe does that
+through the column on v16 but not reliably on v15. Rows without a Branch stay visible.
 _Avoid_: App-created Stock Entry Branch field, app-owned detail branch sync, legacy branch-field migration
 
 **Right-First-Time Quality**:
