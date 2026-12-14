@@ -116,17 +116,18 @@ class TestPendingReworkReport(FrappeTestCase):
 				self.assertEqual(self._branches_seen_by(role), ["_PR North", "_PR South"])
 
 	def test_branch_user_permission_still_hides_other_branches(self) -> None:
-		self.assertEqual(self._branches_seen_by("PEA User", restricted_to="_PR North"), ["_PR North"])
+		# On sites that link Item to Branch, Frappe's own row filter would hide a report that leaks.
+		with patch(
+			"frappe.desk.query_report.get_filtered_data", side_effect=lambda _ref, _cols, data, _user: data
+		):
+			self.assertEqual(self._branches_seen_by("PEA User", restricted_to="_PR North"), ["_PR North"])
 
 	def _branches_seen_by(self, role: str, restricted_to: str | None = None) -> list[str]:
 		user = f"test_pending_rework_{frappe.generate_hash(length=6)}@example.com"
 		_ensure_user_with_exact_roles(user, (role,))
 		branches = ("_PR North", "_PR South")
 		if restricted_to:
-			# Frappe only hides rows whose Branch exists.
-			for branch in branches:
-				ensure_branch(branch)
-			add_user_permission("Branch", restricted_to, user)
+			add_user_permission("Branch", ensure_branch(restricted_to), user)
 		rows = [
 			{"company": self.company, "branch": branch, "item_code": self.item, "indent": 0}
 			for branch in branches
