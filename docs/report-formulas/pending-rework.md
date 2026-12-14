@@ -3,9 +3,8 @@
 Source: `pending_rework/pending_rework.py`
 
 One summary row per Company, Branch and Item (the Pending Rework Pool bucket; Branch is blank where the host has
-no `Stock Entry.branch`). Optional Company, Branch and Item filters narrow the buckets. The summary row uses:
-
-Users with a Branch User Permission see only their own branches' rows and rows without a Branch.
+no `Stock Entry.branch`). Optional Company, Branch and Item filters narrow the buckets. Users with a Branch User
+Permission see only their own branches' rows and rows without a Branch. The summary row uses:
 
 - `Flagged Rework Qty = sum(is_rework Rejection Breakup qty on submitted Production Entries of the bucket)`
 - `Derived Pending Qty = Flagged Rework Qty - submitted Rework Operation item qty of the bucket`
