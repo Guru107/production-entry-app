@@ -3,6 +3,9 @@ from __future__ import annotations
 from types import ModuleType
 from unittest.mock import patch
 
+import frappe
+from frappe.desk.query_report import run as run_query_report
+from frappe.permissions import add_user_permission
 from frappe.tests.utils import FrappeTestCase
 
 from production_entry_app.production_entry_app.report import report_utils
@@ -28,6 +31,12 @@ from production_entry_app.production_entry_app.report.workstation_rejection_reas
 )
 from production_entry_app.production_entry_app.report.workstation_rework_reason_matrix import (
 	workstation_rework_reason_matrix,
+)
+from production_entry_app.production_entry_app.test_native_permissions import _ensure_user_with_exact_roles
+from production_entry_app.production_entry_app.utils.test_bootstrap import (
+	ensure_item,
+	ensure_operation,
+	ensure_workstation,
 )
 
 DATES = {"from_date": "2026-11-01", "to_date": "2026-11-30"}
@@ -180,6 +189,46 @@ class TestReportCharts(FrappeTestCase):
 		chart = _chart(daily_strokes_spm_monitor, rows)
 		self.assertEqual(chart["data"]["labels"], ["2026-11-01", "2026-11-02"])
 		self.assertEqual(list(_values(chart).values()), [[150.0, 70.0]])
+
+	def test_charts_leave_out_rows_frappe_hides_from_the_table(self) -> None:
+		user = f"test_chart_{frappe.generate_hash(length=6)}@example.com"
+		# Commits, so it runs before the records below are created.
+		_ensure_user_with_exact_roles(user, ("PEA User", "Stock User", "Manufacturing User"))
+		own, hidden = "_PEA Chart Own", "_PEA Chart Hidden"
+		for name in (own, hidden):
+			ensure_item(name)
+			ensure_operation(name)
+			ensure_workstation(name, 10)
+		for doctype in ("Item", "Operation", "Workstation"):
+			add_user_permission(doctype, own, user)
+
+		for name, report, link_field, values in (
+			("Item BOM Rejection Hotspots", item_bom_rejection_hotspots, "item_code", {"rejection_qty": 5.0}),
+			("Item BOM Rework Hotspots", item_bom_rework_hotspots, "item_code", {"rework_qty": 5.0}),
+			("Pending Rework", pending_rework, "item_code", {"derived_pending_qty": 5.0, "indent": 0}),
+			(
+				"Workstation Efficiency Report",
+				workstation_efficiency_report,
+				"workstation",
+				{"workstation_efficiency_pct": 5.0, "standard_spm": 10.0},
+			),
+			(
+				"Daily Strokes SPM Monitor",
+				daily_strokes_spm_monitor,
+				"operation",
+				{"date": "2026-11-01", "total_strokes": 5.0},
+			),
+		):
+			with self.subTest(report=name):
+				rows = [{link_field: own, **values}, {link_field: hidden, **values}]
+				try:
+					frappe.set_user(user)
+					with patch.object(report, "_get_rows", return_value=rows):
+						result = run_query_report(name, filters=dict(DATES), ignore_prepared_report=True)
+				finally:
+					frappe.set_user("Administrator")
+				self.assertEqual([r[link_field] for r in result["result"] if link_field in r], [own])
+				self.assertEqual(list(_values(result["chart"]).values()), [[5.0]])
 
 	def test_reports_without_rows_have_no_chart(self) -> None:
 		for report in (

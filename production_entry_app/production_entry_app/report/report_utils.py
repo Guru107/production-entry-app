@@ -8,6 +8,7 @@ from typing import Any, NamedTuple
 
 import frappe
 from frappe import _
+from frappe.desk.query_report import get_filtered_data
 from frappe.model.base_document import BaseDocument
 from frappe.query_builder import Case, DocType
 from frappe.query_builder.functions import Sum
@@ -1143,6 +1144,11 @@ def get_period_labels(periods: list[str]) -> list[str]:
 		return [start[-5:] for start in starts]
 	# shortcut: two digits fit about 36 bars; for longer daily ranges use the Trend reports' Weekly or Monthly grain.
 	return [start[-2:] for start in starts]
+
+
+def get_visible_rows(columns: list[dict], rows: list[dict]) -> list[dict]:
+	"""Rows to chart when a report has Link columns: Frappe hides table rows by User Permission, not chart data."""
+	return get_filtered_data("Shift", columns, rows, frappe.session.user)
 
 
 def build_chart(labels: list[str], series: list[tuple[str, list[float]]], **options: Any) -> dict:

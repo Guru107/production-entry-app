@@ -14,6 +14,7 @@ from production_entry_app.production_entry_app.report.report_utils import (
 	get_entry_total_strokes,
 	get_lowest_workstations_chart,
 	get_parent_quantity_metrics,
+	get_visible_rows,
 	iter_stock_entries_in_chunks,
 	new_efficiency_aggregates,
 	new_interactive_report_timeout_guard,
@@ -27,7 +28,7 @@ def execute(filters: dict | None = None) -> tuple[list[dict], list[dict], None, 
 		filters,
 		timeout_guard=new_interactive_report_timeout_guard(_("Workstation Efficiency Report")),
 	)
-	return columns, rows, None, _get_chart(rows)
+	return columns, rows, None, _get_chart(get_visible_rows(columns, rows))
 
 
 def _get_chart(rows: list[dict]) -> dict | None:

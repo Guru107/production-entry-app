@@ -17,6 +17,7 @@ from production_entry_app.production_entry_app.report.report_utils import (
 	get_parent_loss_metrics,
 	get_parent_quantity_metrics,
 	get_period_labels,
+	get_visible_rows,
 	iter_stock_entries_in_chunks,
 	safe_ratio,
 	sum_rows,
@@ -27,7 +28,7 @@ def execute(filters: dict | None = None) -> tuple[list[dict], list[dict], None, 
 	filters = filters or {}
 	columns = _get_columns(filters)
 	rows = _get_rows(filters)
-	return columns, rows, None, _get_chart(rows)
+	return columns, rows, None, _get_chart(get_visible_rows(columns, rows))
 
 
 def _get_chart(rows: list[dict]) -> dict | None:

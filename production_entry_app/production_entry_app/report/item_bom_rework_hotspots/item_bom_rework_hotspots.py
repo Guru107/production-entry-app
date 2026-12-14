@@ -6,6 +6,7 @@ from production_entry_app.production_entry_app.report.report_utils import (
 	apply_system_precision,
 	get_item_bom_quality_hotspot_rows,
 	get_top_items_chart,
+	get_visible_rows,
 	new_interactive_report_timeout_guard,
 )
 
@@ -17,7 +18,10 @@ def execute(filters: dict | None = None) -> tuple[list[dict], list[dict], None, 
 		filters,
 		timeout_guard=new_interactive_report_timeout_guard(_("Item BOM Rework Hotspots Report")),
 	)
-	return columns, rows, None, get_top_items_chart(rows, "rework_qty", _("Items with the Most Rework"))
+	chart = get_top_items_chart(
+		get_visible_rows(columns, rows), "rework_qty", _("Items with the Most Rework")
+	)
+	return columns, rows, None, chart
 
 
 def _get_columns() -> list[dict]:
